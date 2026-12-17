@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Thème Astra Terminal",
+    "description": "Transforme l’interface Harness en pont de commandement spatial : palette cyan sur bleu nuit, emblème orbital, grille de plan, anneaux holographiques, badge Astra fixe et navigateur Astra-7 joyeux et animé dans le coin inférieur droit. Il sourit, cligne des yeux, salue, se penche, tourne et réagit à l’état de la conversation active ; quand vous envoyez depuis le champ de saisie, il bondit et libère un anneau de saut. Survolez-le ou cliquez pour voir son état. Suit l’apparence active : lumière orbitale en clair, espace profond en sombre. Désactivez le plugin dans Plugins pour retrouver l’apparence d’origine. Ne modifie ni les modèles, ni les sessions, ni les outils. Les effets sonores sont synthétisés dans le navigateur avec Web Audio (aucun fichier audio ni requête réseau) : chacune des 23 actions a sa propre sonorité, et les clics, le décollage, l’attente et l’achèvement sont aussi sonorisés. Un bouton haut-parleur dans la bulle coupe le son et mémorise ce choix ; le navigateur déverrouille l’audio après le premier clic ou touche."
+  }
+}

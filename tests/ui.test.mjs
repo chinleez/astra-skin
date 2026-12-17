@@ -1,0 +1,310 @@
+/**
+ * Component wiring test for the Astra sound effects.
+ * Renders the real client module (captured from __ModuleLoader__.load) with
+ * react-test-renderer; no browser is launched and no real audio is played.
+ */
+import React from 'react'
+import TestRenderer from 'react-test-renderer'
+import { readFileSync } from 'node:fs'
+import assert from 'node:assert/strict'
+
+const { act } = TestRenderer
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+const locStart = source.indexOf('const LOCALES = {')
+const locEnd = source.indexOf('/* The composer slot detects', locStart)
+const LOCALES = new Function(
+  'return ' + source.slice(locStart + 'const LOCALES = '.length, locEnd).trim().replace(/;$/, '')
+)()
+const translate = key => LOCALES.en[key] || key
+
+/* ------------------------------------------------------------------ */
+/* browser mocks                                                       */
+/* ------------------------------------------------------------------ */
+const audio = { contexts: [], oscillators: [], sources: [] }
+class FakeAudioContext {
+  constructor() {
+    this.currentTime = 0
+    this.state = 'suspended'
+    this.sampleRate = 48000
+    this.destination = { connect() {} }
+    audio.contexts.push(this)
+  }
+  resume() { this.state = 'running'; return Promise.resolve() }
+  close() { this.state = 'closed'; return Promise.resolve() }
+  createGain() { return { gain: param(1), connect() {} } }
+  createOscillator() {
+    const o = { type: 'sine', frequency: param(440), detune: param(0), connect() {}, start(t) { this.startedAt = t }, stop(t) { this.stoppedAt = t } }
+    audio.oscillators.push(o)
+    return o
+  }
+  createBufferSource() {
+    const s = { buffer: null, loop: false, connect() {}, start(t) { this.startedAt = t }, stop(t) { this.stoppedAt = t } }
+    audio.sources.push(s)
+    return s
+  }
+  createBiquadFilter() { return { type: 'lowpass', frequency: param(350), Q: param(1), gain: param(0), connect() {} } }
+  createDelay() { return { delayTime: param(0), connect() {} } }
+  createDynamicsCompressor() { return { threshold: param(-24), knee: param(30), ratio: param(12), attack: param(0.003), release: param(0.25), connect() {} } }
+  createStereoPanner() { return { pan: param(0), connect() {} } }
+  createBuffer(c, length, rate) { const data = new Float32Array(length); return { length, sampleRate: rate, getChannelData: () => data } }
+}
+function param(value) {
+  const p = { value, events: [], setValueAtTime(v, t) { this.events.push(['set', v, t]) }, linearRampToValueAtTime(v, t) { this.events.push(['lin', v, t]) }, exponentialRampToValueAtTime(v, t) { this.events.push(['exp', v, t]) }, cancelScheduledValues(t) { this.events.push(['cancel', 0, t]) }, cancelAndHoldAtTime(t) { this.events.push(['cancel', 0, t]) } }
+  return p
+}
+
+const listeners = new Map()
+const storage = new Map()
+let capturedFactory = null
+const windowMock = {
+  __ModuleLoader__: { load(entry) { capturedFactory = entry.factory } },
+  localStorage: {
+    getItem: k => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => { storage.set(k, String(v)) },
+    removeItem: k => { storage.delete(k) }
+  },
+  AudioContext: FakeAudioContext,
+  addEventListener(type, fn) { if (!listeners.has(type)) listeners.set(type, new Set()); listeners.get(type).add(fn) },
+  removeEventListener(type, fn) { listeners.get(type)?.delete(fn) },
+  dispatch(type) { for (const fn of [...(listeners.get(type) || [])]) fn({ type }) },
+  innerWidth: 1400,
+  innerHeight: 900
+}
+const documentMock = {
+  hidden: false,
+  activeElement: null,
+  body: { hasAttribute: () => false, setAttribute() {}, removeAttribute() {} },
+  head: { appendChild() {} },
+  getElementById: () => null,
+  createElement: () => ({ setAttribute() {}, remove() {}, textContent: '', id: '' }),
+  addEventListener() {},
+  removeEventListener() {}
+}
+globalThis.window = windowMock
+globalThis.document = documentMock
+globalThis.requestAnimationFrame = () => 1
+globalThis.cancelAnimationFrame = () => {}
+
+new Function('window', 'document', source)(windowMock, documentMock) // captures the module factory
+assert.equal(typeof capturedFactory, 'function', 'module factory captured')
+const mod = capturedFactory(name => {
+  if (name === 'react') return React
+  throw new Error('unexpected require: ' + name)
+})
+
+const registered = {}
+const cleanups = []
+const ctx = {
+  effect(fn) { const c = fn(); if (typeof c === 'function') cleanups.push(c) },
+  locale: { register() { return () => {} } },
+  theme: { overrideTokens() { return () => {} } },
+  slots: {
+    inject(name, cb) { return cb() },
+    register(options, component) { registered[options.name] = component; return () => {} }
+  }
+}
+mod.apply(ctx)
+const Overlay = registered['shell.overlay']
+const Badge = registered['conversation.composer.dock']
+assert.equal(typeof Overlay, 'function')
+assert.equal(typeof Badge, 'function')
+
+/* ------------------------------------------------------------------ */
+/* helpers                                                             */
+/* ------------------------------------------------------------------ */
+let passed = 0
+function ok(name, fn) {
+  return (async () => {
+    try { await fn(); passed += 1; console.log('  ✓ ' + name) } catch (error) { console.error('  ✗ ' + name); throw error }
+  })()
+}
+const oscCount = () => audio.oscillators.length
+const lastFreqs = n => audio.oscillators.slice(-n).map(o => o.frequency.events[0]?.[1])
+
+let session = { running: false, pendingInteraction: undefined }
+const sessionsState = { byId: { s1: { id: 's1', retainedBy: { mainView: 1 } } } }
+const overlayProps = {
+  t: translate,
+  useSessions: selector => selector(sessionsState),
+  useSessionStatus: selector => selector(new Map([['s1', session]])),
+  useMediaQuery: () => false
+}
+const overlayEl = () => React.createElement(Overlay, overlayProps)
+
+let renderer
+let badgeRenderer
+let badgePhase = 'idle'
+const badgeProps = { t: translate, useInput: selector => selector({ phase: badgePhase }) }
+
+await act(async () => {
+  renderer = TestRenderer.create(overlayEl())
+})
+
+const root = () => renderer.root
+const byClass = name => root().findAll(n => n.props && n.props.className === name)
+const botEl = () => root().find(n => n.props && n.props.className === 'astra-bot')
+
+console.log('Astra sound UI wiring test')
+
+await ok('bot exposes a localized, pressed sound toggle in its bubble header', async () => {
+  const buttons = byClass('astra-bot__bubble-sound')
+  assert.equal(buttons.length, 1, 'one sound toggle button')
+  const button = buttons[0]
+  assert.equal(button.props['aria-label'], 'Sound effects')
+  assert.equal(button.props['aria-pressed'], true)
+  assert.equal(button.props.title, 'Mute sound')
+  assert.equal(button.props.type, 'button')
+  const bubbleHead = byClass('astra-bot__bubble-head')[0]
+  assert.ok(bubbleHead.findAllByType('button').length === 1, 'toggle lives inside bubble header')
+  assert.equal(byClass('astra-bot__bubble-action').length, 1, 'existing combo button untouched')
+  const paths = button.findAllByType('path')
+  assert.ok(paths.length >= 2, 'speaker icon renders')
+})
+
+await ok('first gesture unlocks audio; clicking the robot plays immediate open and close cues', async () => {
+  assert.equal(audio.contexts.length, 0, 'dormant before any gesture')
+  windowMock.dispatch('pointerdown')
+  assert.equal(audio.contexts.length, 1, 'pointerdown unlock creates context')
+  const button = byClass('astra-bot__button')[0]
+  let before = oscCount()
+  await act(async () => { button.props.onClick({ detail: 1 }) })
+  assert.equal(botEl().props['data-open'], 'true')
+  assert.equal(oscCount() - before, 2, 'open cue schedules two tones immediately')
+  assert.equal(root().findAll(n => n.props && n.props.className === 'astra-bot__spark').length, 10, 'single click spawns ten star sparks')
+  assert.equal(byClass('astra-bot__ring').length, 3, 'three ripple rings are present')
+  before = oscCount()
+  await act(async () => { byClass('astra-bot__button')[0].props.onClick({ detail: 1 }) })
+  assert.equal(botEl().props['data-open'], 'false')
+  assert.equal(oscCount() - before, 2, 'close cue schedules two tones')
+  await act(async () => { await new Promise(r => setTimeout(r, 950)) })
+  assert.equal(root().findAll(n => n.props && n.props.className === 'astra-bot__spark').length, 0, 'sparks clean up after their animation')
+})
+
+await ok('sound toggle mutes (persists) and unmutes, updating aria state; muted clicks make no tones', async () => {
+  let toggle = byClass('astra-bot__bubble-sound')[0]
+  await act(async () => { toggle.props.onClick({ stopPropagation() {} }) })
+  assert.equal(storage.get('astra-skin.sound'), 'off')
+  toggle = byClass('astra-bot__bubble-sound')[0]
+  assert.equal(toggle.props['aria-pressed'], false)
+  assert.equal(toggle.props.title, 'Enable sound')
+  const before = oscCount()
+  await act(async () => { byClass('astra-bot__button')[0].props.onClick({ detail: 1 }) })
+  assert.equal(oscCount(), before, 'muted robot click schedules nothing')
+  await act(async () => { byClass('astra-bot__bubble-sound')[0].props.onClick({ stopPropagation() {} }) })
+  assert.equal(storage.get('astra-skin.sound'), 'on')
+  assert.equal(byClass('astra-bot__bubble-sound')[0].props['aria-pressed'], true)
+  assert.ok(oscCount() > before, 'unmute acknowledgement tone played')
+  await act(async () => { await new Promise(r => setTimeout(r, 80)) })
+  const afterUnmute = oscCount()
+  await act(async () => { byClass('astra-bot__button')[0].props.onClick({ detail: 1 }) })
+  assert.ok(oscCount() > afterUnmute, 'robot click sounds again after unmute')
+})
+
+await ok('waiting and completion transitions fire their cues; working is quiet', async () => {
+  let before = oscCount()
+  session = { running: false, pendingInteraction: { kind: 'question' } }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'waiting')
+  assert.equal(oscCount() - before, 2, 'waiting cue has two pings')
+  assert.deepEqual(lastFreqs(2), [880, 1175])
+
+  before = oscCount()
+  session = { running: true }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'working')
+  assert.equal(oscCount(), before, 'starting work is quiet (warp covers the launch)')
+
+  before = oscCount()
+  session = { running: false }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'done')
+  assert.equal(oscCount() - before, 10, 'done cue: four bells (8 osc) + two sparkles')
+  assert.ok(lastFreqs(10).includes(523.25), 'done cue starts on C5')
+})
+
+await ok('submitting from the composer emits launch: warp cue, launching state, warpfield', async () => {
+  await act(async () => {
+    badgeRenderer = TestRenderer.create(React.createElement(Badge, badgeProps))
+  })
+  const before = oscCount()
+  badgePhase = 'sending'
+  await act(async () => {
+    badgeRenderer.update(React.createElement(Badge, badgeProps))
+    await Promise.resolve()
+  })
+  assert.equal(botEl().props['data-launch'], 'true', 'launch animation activated')
+  assert.ok(oscCount() - before >= 8, 'warp cue scheduled (bass + glide layers + bells)')
+  const freqs = lastFreqs(oscCount() - before)
+  assert.ok(freqs.some(f => f === 130), 'warp bass tone present')
+})
+
+await ok('showcase starts with an intro cue and stops with a closing cue', async () => {
+  const action = byClass('astra-bot__bubble-action')[0]
+  const before = oscCount()
+  await act(async () => { action.props.onClick({ stopPropagation() {} }) })
+  assert.equal(botEl().props['data-showcase'], 'true')
+  assert.equal(oscCount() - before, 5, 'showcaseStart = four notes + one sparkle')
+  // stop through the same button after its label updates
+  const stop = byClass('astra-bot__bubble-action')[0]
+  const mid = oscCount()
+  await act(async () => { stop.props.onClick({ stopPropagation() {} }) })
+  assert.equal(botEl().props['data-showcase'], 'false')
+  assert.equal(oscCount() - mid, 3, 'showcaseStop = three descending notes')
+})
+
+await ok('double-click keeps one click cue, skips the second, and adds the showcase intro', async () => {
+  await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+  const button = byClass('astra-bot__button')[0]
+  const before = oscCount()
+  await act(async () => {
+    button.props.onClick({ detail: 1 })
+    button.props.onClick({ detail: 2 })
+    button.props.onDoubleClick()
+  })
+  assert.equal(botEl().props['data-showcase'], 'true')
+  assert.equal(oscCount() - before, 7, 'one 2-tone click cue + 5-tone showcase intro; second click muted')
+})
+
+await ok('the love action emits floating heart particles', async () => {
+  // showcase started by the double-click above: combo 0 plays for ~6.3s, then combo 1 'love'
+  let seen = false
+  for (let i = 0; i < 50 && !seen; i += 1) {
+    await act(async () => { await new Promise(r => setTimeout(r, 200)) })
+    if (botEl().props['data-action'] === 'love') seen = true
+  }
+  assert.ok(seen, 'showcase reaches the love action')
+  const hearts = root().findAll(n => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('astra-bot__emote-item--heart'))
+  assert.equal(hearts.length, 5, 'five hearts float on love')
+})
+
+await ok('idle calm pauses the robot after a quiet spell and any input wakes it', async () => {
+  await act(async () => { byClass('astra-bot__bubble-action')[0].props.onClick({ stopPropagation() {} }) })
+  assert.equal(botEl().props['data-showcase'], 'false')
+  await act(async () => { await new Promise(r => setTimeout(r, 7500)) })
+  assert.equal(botEl().props['data-calm'], 'true', 'calm after ~6s of no input')
+  await act(async () => { windowMock.dispatch('pointermove') })
+  assert.equal(botEl().props['data-calm'], 'false', 'any input wakes it')
+  assert.equal(botEl().props['data-wake'], 'true', 'wake flicker is armed')
+  await act(async () => { await new Promise(r => setTimeout(r, 7500)) })
+  assert.equal(botEl().props['data-calm'], 'true', 'it rests again after another quiet spell')
+  assert.equal(botEl().props['data-wake'], 'false', 'wake flicker has finished')
+})
+
+await ok('reduced motion leaves auto-combo action cues silent', async () => {
+  const cleanups2 = []
+  await act(async () => { renderer.unmount() })
+  const before = oscCount()
+  const rmProps = { ...overlayProps, useMediaQuery: () => true }
+  await act(async () => { renderer = TestRenderer.create(React.createElement(Overlay, rmProps)) })
+  assert.equal(byClass('astra-bot__bubble-sound').length, 1, 'toggle still present under reduced motion')
+  await act(async () => { await new Promise(r => setTimeout(r, 60)) })
+  assert.equal(oscCount(), before, 'no automatic cue is scheduled under reduced motion')
+  await act(async () => { renderer.unmount() })
+  badgeRenderer && (await act(async () => { badgeRenderer.unmount() }))
+  for (const cleanup of cleanups) cleanup()
+  void cleanups2
+})
+
+console.log(`\n${passed} UI wiring checks passed.`)
