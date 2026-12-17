@@ -2,7 +2,7 @@
 
 一个为 DeepSeek Harness 打造的科技科幻风格皮肤插件。启用后，整个界面会切换为深空指挥舱的视觉语言：午夜青蓝、青色信号光、蓝图网格、星轨徽记、轨道光环、输入框下方的静态「星穹终端」徽标，以及右下角会动的「星穹领航员」ASTRA-7。
 
-> **English** — Astra Terminal is a sci-fi skin plugin for DeepSeek Harness: a deep-space command-deck palette, orbital emblems, a lively holographic corner navigator with 23 actions and 12 combo routines, synthesized Web Audio sound effects, glitch / ripple / spark effects, and an idle-calm mode that pauses ambient animation when you are away.
+> **English** — Astra Terminal is a sci-fi skin plugin for DeepSeek Harness: a deep-space command-deck palette, orbital emblems, a lively holographic corner navigator with 25 actions and 12 combo routines, synthesized Web Audio sound effects, glitch / ripple / spark effects, and an idle-calm mode that pauses ambient animation when you are away.
 >
 > Repo: <https://github.com/chinleez/astra-skin> · Install from **Plugins → Add plugin** and pick this folder after cloning.
 
@@ -23,7 +23,8 @@
 
 | 场景 | 声音 |
 | --- | --- |
-| 23 种动作 / 连招 | 每个动作一段 0.1–1.3 秒的电子啾鸣（挥手、起飞、旋转、咯咯笑等各有不同的音高走向与节奏） |
+| 25 种动作 / 连招 | 每个动作一段 0.1–1.4 秒的电子啾鸣（挥手、起飞、旋转、咯咯笑等各有不同的音高走向与节奏；`sleepy` 是渐缓的下行哈欠音，`holo` 是上行滑音配滤波扫频） |
+| 从闲置中被唤醒 | 一声轻柔的上行唤醒提示音（`wake`），与 CRT 抖闪同时出现 |
 | 点击机器人 / 收起气泡 | 一声上行 / 下行的双音提示（双击时只播一次开合音，再叠上连招秀开场） |
 | 静音 / 恢复音效 | 一声下行 / 上行的轻短提示 |
 | 开启连招秀 | 一段上行的四音开场，此后每个动作接上专属啾鸣 |
@@ -43,17 +44,18 @@
 - 输入框下方的静态「星穹终端」徽标（只是皮肤装饰，不表示连接状态），文案接入 Harness 语言服务。
 - 右下角的动态「星穹领航员」是个开心的小家伙：会微笑、眨眼、摇摆双臂、悬浮和星轨环绕；鼠标靠近时眼睛会跟随指针。
 - 外观采用黑曜玻璃面罩、冷白金属高光、斜向玻璃反光、眼灯双层渐变和少量香槟金传感器灯，避免纯扁平卡通的廉价感。
-- 23 种动作与表情被编排成 12 套连招：挥手、垂直起飞、探头、转圈、轻跳、眨眼、伸懒腰、摇摆舞、扫描、蓄能、跃迁、星环脉冲、左右张望、翻转、双手欢呼，以及瓦力式的「好奇歪头」「伸长脖子张望」「心动眼」「咯咯笑」「摇摆步」「仰望星空」，再加上「信号故障」和「星环涟漪」。它会随机抽一套连招连续表演，而不是单个动作之间长时间傻站着。
+- 25 种动作与表情被编排成 12 套连招：挥手、垂直起飞、探头、转圈、轻跳、眨眼、伸懒腰、摇摆舞、扫描、蓄能、跃迁、星环脉冲、左右张望、翻转、双手欢呼，以及瓦力式的「好奇歪头」「伸长脖子张望」「心动眼」「咯咯笑」「摇摆步」「仰望星空」，再加上「信号故障」「星环涟漪」「打瞌睡（sleepy）」和「全息投影（holo）」。它会随机抽一套连招连续表演，而不是单个动作之间长时间傻站着。
 - 三种新增动作特效：**信号故障**（SVG 切片 + 青 / 琥珀色散 + 抖动）、**星环涟漪**（三圈错峰扩散的轨道环）、**点击星尘**（每次单击机器人在身周炸开 10 颗星形粒子，约 0.9 秒消散）。全部是短时 CSS 动画，不引入新依赖，并沿用 `prefers-reduced-motion` 与闲置歇息规则。
 - 又追加了几种轻量互动特效：**唤醒 CRT 抖闪**（从闲置歇息中被唤醒时，约 0.5 秒的亮度闪烁 + 上扫荧光带）、**天线信号弧**（`scan` / `telescope` 时从天线用 `stroke-dashoffset` 画出三圈信号弧）、**情绪粒子**（`love` 飘爱心、`cheer` / `stargaze` 飘星星、`giggle` 飘音符，约 1.6 秒消散）。同样只用短时 CSS 动画、不引入依赖。
+- 本轮再添几笔：**打瞌睡（sleepy）**——眼睛慢慢合上、头垂下、飘起一串 z 字；**全息投影（holo）**——`clip-path` 自下而上扫出，叠上横向扫描线与面罩扫描光束；从闲置中被唤醒时还会响起一声轻柔的 **wake 唤醒提示音**，配合已有 CRT 抖闪；**回合完成**时飘起星芒。依旧只用短时 CSS 动画与 Web Audio 合成，不引入新依赖。
 - 它不会死守一个原点：会在右下角安全区域内随机向上、下、左、右游弋，悬停或打开状态气泡时会停下来。
 - 双击机器人，或点击气泡里的「播放连招秀」按钮，可开启或停止无限循环的「连招秀」：它会停在原地，依次循环全部 12 套连招，不会播完一轮就停。
 - 垂直起飞时，底部喷口会点亮蓝白等离子火焰，星环加速；机器人周围会出现一枚通透的椭圆引力透镜：细弧高光、琥珀色色散和局部背景折射取代了廉价的霓虹放射光圈。
 - 领航员会读取当前会话状态：`随时待命！` / `开心运行中！` / `等你发号施令～` / `搞定啦！`，并在等待时亮起琥珀色提示、完成后短暂显示对勾。
 - 在输入框按 `Enter` 提交消息时，它会下蹲再垂直起飞，拖出蓝白等离子火焰、点亮椭圆引力透镜并自动弹出「跃迁启动！」气泡。
 - 悬停、键盘聚焦或点击机器人可展开状态气泡；再次点击、按 `Esc` 或点击外部即可收起。
-- 全套合成音效：23 种动作各有专属啾鸣，点击、跃迁、等待与完成都有反馈；气泡里的小喇叭可以静音，偏好本地保存。所有声音由 Web Audio 实时合成（振荡器、滤波噪声与短回声），无音频文件、无网络请求。
-- 闲置自动歇息：约 6 秒没有指针 / 键盘 / 滚轮 / 触摸 / 滚动操作后，机器人会暂停常驻 SVG 动画与随机连招（待机渲染进程 CPU 从约 40% 降到约 3%）；任何输入立刻把它唤醒，双击开启的连招秀期间保持活跃。这能避免皮肤常驻动画持续占用 CPU 导致的掉帧。
+- 全套合成音效：25 种动作各有专属啾鸣（`sleepy` 与 `holo` 也不例外），点击、跃迁、等待、完成与从闲置中唤醒都有反馈；气泡里的小喇叭可以静音，偏好本地保存。所有声音由 Web Audio 实时合成（振荡器、滤波噪声与短回声），无音频文件、无网络请求。
+- 闲置自动歇息：约 6 秒没有指针 / 键盘 / 滚轮 / 触摸 / 滚动操作后，机器人会暂停常驻 SVG 动画与随机连招（待机渲染进程 CPU 从约 40% 降到约 3%）；任何输入立刻把它唤醒（同时播放轻柔的 `wake` 提示音与 CRT 抖闪），状态切换（开始运行 / 等待 / 完成）也会自动唤醒，确保完成对勾与星芒等反馈不被暂停；双击开启的连招秀期间保持活跃。这能避免皮肤常驻动画持续占用 CPU 导致的掉帧。
 - 全局蓝图网格 / 星点背景、半透明命令面板、青色描边、定制圆角与光感。
 - 不新增网络请求，不读取或修改会话内容，不改变模型、工具或权限行为；机器人只订阅 Harness 已有的会话状态与列表。
 - 所有样式均以 `body[data-dsh-astra-skin]` 为根作用域；关闭插件后自动清理。
@@ -75,6 +77,7 @@ astra-skin/
 ├── cordis.patch.yml    # 注册 astra-skin 行
 ├── icon.svg            # 原创轨道信标图标
 ├── locale/*.json       # 插件管理器中显示的本地化标题与描述
+├── docs/inspiration.md  # 动作 / 特效 / 音效的灵感库与参考链接
 ├── tests/sound.test.mjs # 假 Web Audio 的音效契约测试
 ├── tests/ui.test.mjs    # react-test-renderer 的组件接线测试
 └── README.md
@@ -89,7 +92,7 @@ npm install
 npm test
 ```
 
-`tests/sound.test.mjs` 用一个假的 Web Audio 实现验证 23 个动作音效、首次手势解锁、静音偏好持久化、停用清理与音量缩放；`tests/ui.test.mjs` 用 `react-test-renderer` 验证气泡里的静音开关、状态音效、点击星尘、连招开场 / 收尾、闲置 → 唤醒与 `prefers-reduced-motion`。测试不启动浏览器、不播放声音。
+`tests/sound.test.mjs` 用一个假的 Web Audio 实现验证 25 个动作音效、首次手势解锁、静音偏好持久化、停用清理与音量缩放；`tests/ui.test.mjs` 用 `react-test-renderer` 验证气泡里的静音开关、状态音效、点击星尘、连招开场 / 收尾、闲置 → 唤醒与 `prefers-reduced-motion`。测试不启动浏览器、不播放声音。
 
 ## License
 

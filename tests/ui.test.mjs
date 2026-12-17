@@ -284,12 +284,31 @@ await ok('idle calm pauses the robot after a quiet spell and any input wakes it'
   assert.equal(botEl().props['data-showcase'], 'false')
   await act(async () => { await new Promise(r => setTimeout(r, 7500)) })
   assert.equal(botEl().props['data-calm'], 'true', 'calm after ~6s of no input')
+  const beforeWake = oscCount()
   await act(async () => { windowMock.dispatch('pointermove') })
   assert.equal(botEl().props['data-calm'], 'false', 'any input wakes it')
   assert.equal(botEl().props['data-wake'], 'true', 'wake flicker is armed')
+  assert.ok(oscCount() > beforeWake, 'wake cue plays on waking')
   await act(async () => { await new Promise(r => setTimeout(r, 7500)) })
   assert.equal(botEl().props['data-calm'], 'true', 'it rests again after another quiet spell')
   assert.equal(botEl().props['data-wake'], 'false', 'wake flicker has finished')
+})
+
+await ok('a state change wakes calm so done feedback and stars can animate', async () => {
+  session = { running: true }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'working')
+  assert.equal(botEl().props['data-calm'], 'false', 'starting work wakes the bot from calm')
+
+  await act(async () => { await new Promise(r => setTimeout(r, 7500)) })
+  assert.equal(botEl().props['data-calm'], 'true', 'calm again after another quiet spell')
+
+  session = { running: false }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'done')
+  assert.equal(botEl().props['data-calm'], 'false', 'done wakes the bot so its feedback animates')
+  const stars = root().findAll(n => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('astra-bot__emote-item--star'))
+  assert.equal(stars.length, 6, 'done shows six star emotes')
 })
 
 await ok('reduced motion leaves auto-combo action cues silent', async () => {

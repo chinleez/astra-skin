@@ -353,7 +353,9 @@ window.__ModuleLoader__.load({
       ['waddle', 1800],
       ['stargaze', 2200],
       ['glitch', 1100],
-      ['ripple', 1600]
+      ['ripple', 1600],
+      ['sleepy', 2600],
+      ['holo', 1500]
     ]
 
     const BOT_ACTION_TIMES = Object.fromEntries(BOT_ACTIONS)
@@ -361,13 +363,13 @@ window.__ModuleLoader__.load({
       ['curious', 'telescope', 'glance', 'giggle'],
       ['love', 'giggle', 'bounce', 'cheer'],
       ['waddle', 'curious', 'telescope', 'stargaze'],
-      ['stargaze', 'glance', 'wink', 'love'],
+      ['stargaze', 'glance', 'wink', 'love', 'sleepy'],
       ['stretch', 'fly', 'ripple', 'spin', 'orbit'],
       ['wave', 'wink', 'cheer', 'bounce'],
-      ['scan', 'glitch', 'glance', 'peek', 'power'],
+      ['scan', 'holo', 'glitch', 'glance', 'peek', 'power'],
       ['dance', 'flip', 'spin', 'bounce'],
-      ['power', 'warp', 'glitch', 'fly', 'orbit'],
-      ['glance', 'peek', 'wink', 'cheer'],
+      ['power', 'warp', 'holo', 'glitch', 'fly', 'orbit'],
+      ['glance', 'peek', 'wink', 'cheer', 'sleepy'],
       ['stretch', 'ripple', 'bounce', 'flip', 'dance'],
       ['wave', 'glance', 'wink', 'bounce', 'cheer']
     ]
@@ -604,6 +606,11 @@ window.__ModuleLoader__.load({
           ping(0, 880, 0.4, 0.05)
           ping(0.17, 1175, 0.45, 0.045)
         },
+        wake() {
+          tone({ freq: 196, to: 392, dur: 0.24, gain: 0.05, type: 'sine', attack: 0.03, send: 0.3 })
+          say(0.04, 523.25, 659.25, 0.12, { gain: 0.055 })
+          ping(0.16, 1046.5, 0.35, 0.03)
+        },
         done() {
           bell(0, 523.25, 0.55, 0.05)
           bell(0.11, 659.25, 0.55, 0.05)
@@ -762,6 +769,19 @@ window.__ModuleLoader__.load({
           ping(0, 660, 0.75, 0.05)
           ping(0.16, 880, 0.75, 0.045)
           ping(0.32, 1319, 0.8, 0.04)
+        },
+        'action:sleepy'() {
+          tone({ freq: 330, to: 220, dur: 0.8, gain: 0.055, type: 'sine', attack: 0.08, send: 0.35 })
+          tone({ at: 0.5, freq: 220, to: 165, dur: 0.7, gain: 0.045, type: 'sine', attack: 0.1, send: 0.35 })
+          whisk(0.3, 0.5, 500, 220, 0.012, 0.8)
+          ping(0.95, 880, 0.45, 0.018)
+        },
+        'action:holo'() {
+          tone({ freq: 330, to: 1319, dur: 0.45, gain: 0.06, type: 'triangle', send: 0.35 })
+          whisk(0, 0.45, 500, 2800, 0.045, 1.2)
+          ping(0.22, 1046.5, 0.5, 0.04)
+          ping(0.34, 1568, 0.5, 0.035)
+          say(0.5, 660, 1320, 0.12, { gain: 0.055 })
         },
         showcaseStart() {
           say(0, 523.25, 523.25, 0.08, { gain: 0.085 })
@@ -1570,9 +1590,45 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot[data-action='stargaze'] .astra-bot__sparkles path { animation-duration: 1.4s; opacity: 1; }
 .astra-bot[data-action='stargaze'] .astra-bot__antenna-ember { opacity: 1; filter: drop-shadow(0 0 5px #ffc27a); }
 
+.astra-bot[data-action='sleepy'] .astra-bot__rig { animation: astra-bot-sleepy-rig 2.6s ease-in-out both; }
+.astra-bot[data-action='sleepy'] .astra-bot__head { animation: astra-bot-sleepy-head 2.6s ease-in-out both; }
+.astra-bot[data-action='sleepy'] .astra-bot__eye { animation: astra-bot-sleepy-eye 2.6s ease-in-out both; }
+.astra-bot[data-action='sleepy'] .astra-bot__eye-spark { opacity: 0.15; }
+.astra-bot[data-action='sleepy'] .astra-bot__mouth {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: astra-bot-sleepy-mouth 2.6s ease-in-out both;
+}
+.astra-bot[data-action='sleepy'] .astra-bot__cheeks ellipse { opacity: 0.55; }
+.astra-bot[data-action='sleepy'] .astra-bot__antenna-ember { opacity: 0.45; }
+
+.astra-bot[data-action='holo'] .astra-bot__svg { animation: astra-bot-holo 1.5s steps(1, end) both; }
+.astra-bot[data-action='holo'] .astra-bot__scan { opacity: 0.26; animation: astra-bot-scan 0.7s linear infinite; }
+
 /* Signal-glitch, ripple rings and click sparks. */
 .astra-bot[data-action='glitch'] .astra-bot__svg {
   animation: astra-bot-glitch 1.05s steps(1, end) both;
+}
+
+.astra-bot__holo {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 8%;
+  bottom: 6%;
+  z-index: 1;
+  border-radius: 18px;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--astra-accent-bright) 30%, transparent) 0 1px,
+    transparent 1px 5px
+  );
+}
+
+.astra-bot[data-action='holo'] .astra-bot__holo {
+  animation: astra-bot-holo-lines 1.5s steps(1, end) both;
 }
 
 .astra-bot__ripple {
@@ -1669,6 +1725,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot__emote-item--heart { color: #ffb36f; }
 .astra-bot__emote-item--star { color: var(--astra-accent-bright); }
 .astra-bot__emote-item--note { color: #9ff1ff; }
+.astra-bot__emote-item--z {
+  color: var(--astra-accent-bright);
+  font-weight: 700;
+  animation-duration: 1.6s;
+}
 
 .astra-bot[data-wake='true'] .astra-bot__svg {
   animation: astra-bot-wake 520ms steps(1, end) both;
@@ -2496,6 +2557,52 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   100% { opacity: 0; transform: translateY(52px) scaleX(1); }
 }
 
+@keyframes astra-bot-sleepy-rig {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  30% { transform: translateY(3px) rotate(1.8deg); }
+  55% { transform: translateY(4px) rotate(2.6deg); }
+  80% { transform: translateY(2px) rotate(1.4deg); }
+}
+
+@keyframes astra-bot-sleepy-head {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  22% { transform: translate(0, 2px) rotate(5deg); }
+  55% { transform: translate(1px, 4px) rotate(8deg); }
+  80% { transform: translate(0, 2px) rotate(5deg); }
+}
+
+@keyframes astra-bot-sleepy-eye {
+  0%, 8% { transform: scaleY(1); }
+  26%, 82% { transform: scaleY(0.12); }
+  94%, 100% { transform: scaleY(1); }
+}
+
+@keyframes astra-bot-sleepy-mouth {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  30%, 80% { transform: scale(0.65, 0.55); opacity: 0.7; }
+}
+
+@keyframes astra-bot-holo {
+  0% { clip-path: inset(100% 0 0 0); opacity: 0.35; }
+  10% { clip-path: inset(82% 0 0 0); opacity: 0.6; }
+  20% { clip-path: inset(68% 0 12% 0); opacity: 0.45; }
+  32% { clip-path: inset(46% 0 6% 0); opacity: 0.9; }
+  44% { clip-path: inset(30% 0 0 0); opacity: 0.55; }
+  56% { clip-path: inset(14% 0 0 0); opacity: 1; }
+  66% { clip-path: inset(4% 0 0 0); opacity: 0.7; }
+  74%, 100% { clip-path: inset(0 0 0 0); opacity: 1; }
+}
+
+@keyframes astra-bot-holo-lines {
+  0% { opacity: 0.85; transform: translateY(34%) scaleY(0.35); }
+  16% { opacity: 0.35; transform: translateY(18%) scaleY(0.8); }
+  30% { opacity: 0.8; transform: translateY(4%) scaleY(1); }
+  44% { opacity: 0.25; transform: translateY(0); }
+  60% { opacity: 0.6; }
+  76% { opacity: 0.15; }
+  100% { opacity: 0; transform: translateY(0); }
+}
+
 /* Idle calm: after a quiet spell the bot's always-on animations hold still so
    the skin costs almost nothing while the page is idle. Any input wakes it. */
 .astra-bot[data-calm='true'],
@@ -2905,6 +3012,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const emoteId = React.useRef(0)
       const emoteTimer = React.useRef(0)
       const wakeTimer = React.useRef(0)
+      const wakeRef = React.useRef(null)
       const fallback = {
         botName: 'Astra navigator',
         botIdle: 'Ready for launch!',
@@ -2938,13 +3046,20 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         previousState.current = state
         if (prior === state) return
         if (state === 'waiting') astraSound.play('waiting')
-        else if (state === 'done') astraSound.play('done')
+        else if (state === 'done') {
+          astraSound.play('done')
+          spawnEmote('star')
+        }
+        /* A state change is worth showing: wake from idle calm so the
+           waiting pulse, done check and star emote are never frozen. */
+        if (wakeRef.current !== null) wakeRef.current(false)
       }, [state])
 
       React.useEffect(() => {
         if (action === 'love') spawnEmote('heart')
         else if (action === 'cheer' || action === 'stargaze') spawnEmote('star')
         else if (action === 'giggle') spawnEmote('note')
+        else if (action === 'sleepy') spawnEmote('z')
       }, [action])
 
       /* Idle calm: the always-on SVG animations make the bot the biggest
@@ -2964,12 +3079,13 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         const calmAfter = 6000
         let asleep = false
         let lastActive = Date.now()
-        const wake = () => {
+        const wake = withCue => {
           lastActive = Date.now()
           if (asleep) {
             asleep = false
             setCalm(false)
             setWaking(true)
+            if (withCue === true) astraSound.play('wake')
             if (wakeTimer.current !== 0) clearTimeout(wakeTimer.current)
             wakeTimer.current = setTimeout(() => {
               wakeTimer.current = 0
@@ -2977,8 +3093,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             }, 520)
           }
         }
+        wakeRef.current = wake
+        const onInput = () => wake(true)
         const events = ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll']
-        for (const name of events) window.addEventListener(name, wake, { capture: true, passive: true })
+        for (const name of events) window.addEventListener(name, onInput, { capture: true, passive: true })
         const timer = setInterval(() => {
           if (!asleep && Date.now() - lastActive >= calmAfter) {
             asleep = true
@@ -2987,7 +3105,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         }, 1000)
         return () => {
           clearInterval(timer)
-          for (const name of events) window.removeEventListener(name, wake, { capture: true })
+          for (const name of events) window.removeEventListener(name, onInput, { capture: true })
+          if (wakeRef.current === wake) wakeRef.current = null
         }
       }, [reducedMotion, showcase])
 
@@ -3228,19 +3347,19 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }
       const spawnEmote = kind => {
         if (reducedMotion) return
-        const glyphs = { heart: '\u2665', star: '\u2726', note: '\u266a' }
-        const count = kind === 'heart' ? 5 : kind === 'star' ? 6 : 5
+        const glyphs = { heart: '\u2665', star: '\u2726', note: '\u266a', z: 'z' }
+        const count = kind === 'heart' ? 5 : kind === 'star' ? 6 : kind === 'z' ? 3 : 5
         const parts = []
         for (let i = 0; i < count; i += 1) {
           const spread = count === 1 ? 0 : i / (count - 1) - 0.5
           parts.push({
             kind,
             glyph: glyphs[kind] || glyphs.star,
-            dx: Math.round((spread * 46 + (Math.random() - 0.5) * 8) * 10) / 10,
-            dy: Math.round(-(26 + Math.random() * 24) * 10) / 10,
+            dx: Math.round((spread * (kind === 'z' ? 22 : 46) + (Math.random() - 0.5) * 8) * 10) / 10,
+            dy: Math.round(-(kind === 'z' ? 34 + i * 8 + Math.random() * 10 : 26 + Math.random() * 24) * 10) / 10,
             spin: Math.round((Math.random() - 0.5) * 70),
-            delay: Math.round(Math.random() * 120),
-            size: Math.round((kind === 'star' ? 9 + Math.random() * 5 : 12 + Math.random() * 5) * 10) / 10
+            delay: kind === 'z' ? i * 320 : Math.round(Math.random() * 120),
+            size: Math.round((kind === 'star' ? 9 + Math.random() * 5 : kind === 'z' ? 11 + i * 3 : 12 + Math.random() * 5) * 10) / 10
           })
         }
         emoteId.current += 1
@@ -3250,7 +3369,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         emoteTimer.current = setTimeout(() => {
           emoteTimer.current = 0
           setEmote(current => (current !== null && current.id === id ? null : current))
-        }, 1600)
+        }, kind === 'z' ? 2500 : 1600)
       }
       return h(
         'div',
@@ -3279,6 +3398,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           h('span', { className: 'astra-bot__ring' }),
           h('span', { className: 'astra-bot__ring' })
         ),
+        h('span', { className: 'astra-bot__holo', 'aria-hidden': 'true' }),
         burst === null ? null : h(
           'span',
           { className: 'astra-bot__burst', key: 'burst-' + burst.id, 'aria-hidden': 'true' },

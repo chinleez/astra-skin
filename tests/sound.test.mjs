@@ -15,13 +15,13 @@ assert.ok(start > 0 && end > start, 'sound block present')
 const block = source.slice(start, end)
 
 const actionNames = [...source.matchAll(/\['(\w+)', \d+\]/g)].map(m => m[1])
-assert.equal(actionNames.length, 23, '23 bot actions in BOT_ACTIONS')
-assert.equal(new Set(actionNames).size, 23, 'action names unique')
+assert.equal(actionNames.length, 25, '25 bot actions in BOT_ACTIONS')
+assert.equal(new Set(actionNames).size, 25, 'action names unique')
 for (const name of actionNames) assert.ok(source.includes("data-action='" + name + "'"), `CSS treatment for action ${name}`)
 
 const cuesStart = block.indexOf('const CUES = {')
 const cueKeys = new Set([...block.slice(cuesStart).matchAll(/^ {8}(?:'action:(\w+)'|(\w+))\(\) \{$/gm)].map(m => m[1] ? 'action:' + m[1] : m[2]))
-const systemCues = ['open', 'close', 'mute', 'unmute', 'showcaseStart', 'showcaseStop', 'warp', 'waiting', 'done']
+const systemCues = ['open', 'close', 'mute', 'unmute', 'showcaseStart', 'showcaseStop', 'warp', 'waiting', 'wake', 'done']
 for (const name of actionNames) assert.ok(cueKeys.has('action:' + name), `cue for action ${name}`)
 for (const name of systemCues) assert.ok(cueKeys.has(name), `cue for ${name}`)
 const totalCues = [...cueKeys]
