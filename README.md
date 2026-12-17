@@ -77,7 +77,8 @@ astra-skin/
 ├── cordis.patch.yml    # 注册 astra-skin 行
 ├── icon.svg            # 原创轨道信标图标
 ├── locale/*.json       # 插件管理器中显示的本地化标题与描述
-├── docs/inspiration.md  # 动作 / 特效 / 音效的灵感库与参考链接
+├── docs/inspiration.md  # 30 套完整「动作 + 特效 + 音频」方案
+├── docs/references.md   # 参考来源与检索记录
 ├── tests/sound.test.mjs # 假 Web Audio 的音效契约测试
 ├── tests/ui.test.mjs    # react-test-renderer 的组件接线测试
 └── README.md
@@ -93,6 +94,10 @@ npm test
 ```
 
 `tests/sound.test.mjs` 用一个假的 Web Audio 实现验证 25 个动作音效、首次手势解锁、静音偏好持久化、停用清理与音量缩放；`tests/ui.test.mjs` 用 `react-test-renderer` 验证气泡里的静音开关、状态音效、点击星尘、连招开场 / 收尾、闲置 → 唤醒与 `prefers-reduced-motion`。测试不启动浏览器、不播放声音。
+
+## 灵感库
+
+[docs/inspiration.md](docs/inspiration.md) 收录 **30 套完整「动作 + 特效 + 音频」方案**，每套三件套齐全、可直接照单开发：01–15 从 `shield` 到 `rain`，16–30 从 `heartbeat` 到 `wifi`。对应的机制出处、链接与检索记录见 [docs/references.md](docs/references.md)。
 
 ## License
 

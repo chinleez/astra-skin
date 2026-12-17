@@ -1,414 +1,501 @@
-# Astra Terminal · 动作 / 特效 / 音频灵感库
+# Astra Terminal · 30 套完整「动作 + 特效 + 音频」方案
 
-> 面向 `astra-skin` 下一轮迭代的参考清单。只记录**机制、编排与参数思路**，不是素材搬运清单。
-> 检索日期：2026-12-17（用 web_search 检索，并逐条做链接可访问性核验）。
+> 面向 `astra-skin` 的整套节目设计库：**30 套**，每套都在同一主题下把「动作 + 视觉特效 + 音频」三件套配齐，可直接照单开发——不是把动作 / 特效 / 音频拆成三类零件再凑数。
+>
+> - 每套固定字段：**动作 · 特效 · 音频 · 触发 & 连招 · 时长 & 性能 · 参考 · 实现要点**。
+> - 01–15 从 `shield` 到 `rain`（上半部），16–30 从 `heartbeat` 到 `wifi`（下半部）；跨半部的近邻冲突已在各自「边界 / 近邻检查」里核对过。
+> - 机制出处、链接与检索记录见 [references.md](./references.md) —— 它按 A / E / S 分类的 30 条只是来源清单；**本文件才是交付的 30 套整套方案**。
+> - 约束：纯 CSS / SVG / Web Audio，无第三方库、无音频文件、无网络请求；尊重 `prefers-reduced-motion` 与 `data-calm` 闲置歇息规则；不复制第三方代码 / 素材 / 角色造型。
+> - 现有 25 个动作（wave → holo）不重复；每一套的 `data-action`、`action:<slug>` cue 与 `BOT_ACTION_TIMES` 建议值都在「实现要点」里。
 
-**不照抄声明**：本文所有链接仅作为灵感与思路来源。落地时请用 Astra 自有的 ASTRA-7 SVG 造型、自有配色 token 与自写代码重新实现，**不复制第三方源代码、SVG/图片、字体、音频、角色造型或整段样式**；若未来要直接复用某段代码或参数预设，须先单独确认该仓库的许可证与署名要求（本文默认不复制，只提炼思路）。新增效果继续遵守：纯前端、无音频文件、无网络请求、尊重 `prefers-reduced-motion`、遵守现有「闲置歇息 / 唤醒」节能规则。
+## 索引（01–30）
 
-**规模**：新候选 **30 套** —— 角色动作 9 套（A01–A09）、视觉特效 11 套（E01–E11）、音频/语音 10 套（S01–S10）；文末另附 9 项「已实现」记录与 5 个下一轮推荐。
-
-**怎么读**：每套含 序号、名称、类型、链接、一句说明、触发时机、实现要点、性能成本（低/中/高）。性能成本按「落地后对现有皮肤常驻开销的影响」估算；默认都叠加在现有闲置歇息规则之上（页面隐藏 / 无输入时停跑）。
-
----
-
-## 一、角色动作（9 套）
-
-### A01 · react-live-avatar 的「自主情绪引擎 + 自停 rAF 指针跟随」
-
-- **类型**：动作（状态编排）
-- **链接**：[react-live-avatar（npm）](https://www.npmjs.com/package/react-live-avatar)
-- **一句说明**：零依赖的 SVG+CSS 机器人：加权随机情绪每 9–18s 漂移、45s 无交互入睡、任何输入「惊喜」唤醒；眼睛通过一个静止即停的 rAF 直接写 CSS 变量跟随指针，不触发 React 重渲染。
-- **用到 Astra**：
-  - **触发时机**：把现有「随机连招」扩展为有情绪弧线的状态（idle / curious / love / sleepy / working…）；在现有 6s 歇息之外再加一层「约 45s 无交互 → 深度睡眠」，唤醒时先 `surprised` 再缓缓睁眼；只有指针移动时才启用眼睛跟随。
-  - **实现要点**：`requestAnimationFrame` 循环只在有 pointermove 时运行、指针静止即停（可与现有全局输入监听合并）；把指针相对坐标写成 `--astra-eye-x / -y` 自定义属性，让 SVG 瞳孔直接消费，避免 setState；情绪权重表作为模块常量交给现有 `BOT_ACTIONS` / `BOT_COMBOS` 调度器；`prefers-reduced-motion` 下只保留眨眼。
-  - **性能成本**：低（rAF 静止即停 + CSS 变量；睡眠时零常驻动画）。
-- **备注**：与现有「眼睛跟随指针」有重叠；增量价值在情绪引擎、自停 rAF 与「惊喜唤醒」。
-
-### A02 · Once UI Mascot 的「单一轮廓 + 双眼状态机」
-
-- **类型**：动作
-- **链接**：[Once UI · AI 模块（Mascot）](https://docs.once-ui.com/modules/ai)
-- **一句说明**：把角色压缩成一块软色团 + 一对眼睛，用 `idle / listening / thinking / speaking / sleeping` 五种状态叠加 `happy / surprised / sad / skeptical / wink / focused / determined` 情绪；表达主要靠眼神（转动、贴边收窄、思考时像 loader 一样旋转）。
-- **用到 Astra**：
-  - **触发时机**：把现有 `uiSession.sessionStatus` 四态（idle / waiting / working / done）映射到眼神语汇：working 时眼灯做「加载旋转」，waiting 时瞳孔看向输入框一侧，done 时弯月眼；随机连招播放期间不被状态覆盖。
-  - **实现要点**：眼灯造型已有 SVG 路径，用 `transform` + `transform-origin` + `data-mood` 状态 class 实现；状态切换 180–240ms ease；不新增组件，只在现有 `.astra-bot` 根节点上加属性；不照搬它的 Mascot 造型。
-  - **性能成本**：低。
-- **备注**：和「状态气泡 + 眼灯」天然互补，属状态设计灵感。
-
-### A03 · OpenHuman Mascot 的「语义状态 → 角色反应」与音频驱动口型
-
-- **类型**：动作
-- **链接**：[OpenHuman Mascot（GitHub）](https://github.com/tinyhumansai/openhuman/blob/main/docs/gitbooks/en/features/mascot/README.md)
-- **一句说明**：桌面吉祥物接到 agent 的语音/记忆/定时任务：agent 说话它就张嘴、思考它做思考动作、忙闲都有可读状态，并跟随回复音频做 lip-sync。
-- **用到 Astra**：
-  - **触发时机**：会话开始 / 结束、等待用户输入、长工具调用、连招秀期间；没有真实 TTS 时，用现有合成啾鸣的时长估算口型节奏。
-  - **实现要点**：只做「语义状态 → 单一动作」的映射表，不引入外部 TTS / 云端 / 大模型；口型先做 3 帧（闭 / 半开 / 张圆），用 CSS `steps()` 或按节奏 `setTimeout` 推进；忙碌时让状态气泡文案与眼神联动，一次只表达一件事。
-  - **性能成本**：低（纯状态映射）；若接真实音频驱动 lip-sync 则为中。
-- **备注**：借状态语义，不引入它的语音链路与模型。
-
-### A04 · SVG Jetpack Robot：按关节拆分、多 `transform-origin` 的 CSS 编排
-
-- **类型**：动作
-- **链接**：[SVG Jetpack Robot with CSS animations（CodePen）](https://codepen.io/randseay/pen/PPdyZQ)
-- **一句说明**：一个喷气背包机器人用 CSS 分层动画：整机飞入、头部「装上」、手臂等部位各有 `transform-origin` 与动画延迟，组合出悬浮、挥手、推进的连续感。
-- **用到 Astra**：
-  - **触发时机**：`fly` 起飞、`warp` 跃迁、落地与悬停游弋；把现有「整机位移」升级为「身体 anticipation → 头部滞后 → 手臂 follow-through」的分层节奏。
-  - **实现要点**：给 SVG 关节 `<g>` 统一设 `transform-box: fill-box` 与以关节中心为轴的 `transform-origin`；用同一组 CSS 变量（`--delay`、`--lift`）驱动，`animation-delay` 形成 30–80ms 错峰；不要继续在整机 group 上叠多层 rotate/translate。
-  - **性能成本**：低（transform/opacity，仅 4–6 个 group）。
-- **备注**：只参考编排结构，不复制其 SVG 造型。
-
-### A05 · Animate a Robot Arm with GSAP：关节轨迹与时间线
-
-- **类型**：动作
-- **链接**：[Ashot72/AI-Controlled-Robot-Arm（GitHub）](https://github.com/Ashot72/AI-Controlled-Robot-Arm)
-- **一句说明**：用 SVG + GSAP 为机器人手臂的肩、肘、夹爪做多段轨迹与顺序播放，先把动作规划成可校验的轨迹序列再动画。
-- **用到 Astra**：
-  - **触发时机**：`telescope`（伸长脖子张望）、`waddle`（摇摆步）、`curious`（歪头）等多关节连续动作；或新的「敬礼 / 递东西」手势。
-  - **实现要点**：不引入 GSAP（现插件零依赖）。用轻量 Web Animations API 或 CSS 关键帧模拟 timeline：先定义每段动作的起止关节角，用自定义 cubic-bezier / `linear()` 做缓动；给肩、肘各自一条 `@keyframes` 再用 `animation-delay` 错峰；保留「可中途打断」的清理逻辑。
-  - **性能成本**：低。
-- **备注**：GSAP 仅作时间线设计参考。
-
-### A06 · Three Ways to Animate SVG：CSS / SMIL / JS 的选型
-
-- **类型**：动作（动效实现方式）
-- **链接**：[Three Ways to Animate SVG（chriscoyier CodePen demo）](https://codepen.io/chriscoyier/pen/JoXbGN)
-- **一句说明**：同一只 SVG 机器人分别用 CSS keyframes、SMIL、JavaScript 三种方式驱动，直观对比「简单循环 → CSS、路径/颜色补间 → SMIL、复杂状态与交互 → JS」。
-- **用到 Astra**：
-  - **触发时机**：现有常驻动画继续走 CSS；新增一次性过场（开机自检、跃迁后的星门展开）若需要路径/颜色补间可评估 SMIL；可打断的连招调度仍走 JS。
-  - **实现要点**：先按「是否需要中途打断 / 多属性编排 / 与连招队列对齐」做取舍，能在 CSS 完成的不要加 JS；SMIL 用 `begin="indefinite"` + JS 触发，并在 `prefers-reduced-motion` 下直接跳过；尽量避免在 SVG 上同时跑多种动画机制。
-  - **性能成本**：低（三者元素级都不重；SMIL 的调试与取消不如 CSS/JS 直观）。
-- **备注**：CSS-Tricks 原视频页现在 404，链接用其官方 CodePen demo；CodePen 对命令行请求返回 403，但浏览器可正常打开。
-
-### A07 · Duolingo World Characters 的 visemes（口型）系统
-
-- **类型**：动作
-- **链接**：[Lip syncing lessons（Duolingo Blog）](https://blog.duolingo.com/world-character-visemes/)
-- **一句说明**：为 10 个角色做了 20+ 个口型，把语音的发音与时长信息映射成一串嘴型关键帧，让角色随语音说话。
-- **用到 Astra**：
-  - **触发时机**：给啾鸣加「微口型」，或未来接 `SpeechSynthesis` 时做说话感；也可只用于 `wave` / `giggle` 时的嘴形点缀。
-  - **实现要点**：不引入 TTS 与音素库；先做 3–4 个口型的简化表（闭 / 半开 / 圆 / 咧），从音效的振荡器频率与时长推断张嘴峰值，用 `setTimeout` 或 WAAPI 按节拍推进；口型只改 SVG 的 `scaleY` / 路径变形，结束后必须还原，避免残留。
-  - **性能成本**：低（仅驱动 SVG 嘴形）；接真实 TTS / lip-sync 则为中。
-- **备注**：只借「口型是语音驱动的参数序列」这一抽象。
-
-### A08 · 12 条动画原则的 Web 落地表（squash & stretch / anticipation / follow-through）
-
-- **类型**：动作（动效方法论）
-- **链接**：[dylantarre/animation-principles（GitHub）](https://github.com/dylantarre/animation-principles)
-- **一句说明**：把 Disney 的 12 条动画原则逐条翻译成 CSS/JS 做法：压缩拉伸用非等比 `scale()`、动作前加反向预备、错峰跟随、夸张但可控的位移等。
-- **用到 Astra**：
-  - **触发时机**：给现有 25 个动作做第二轮「质感统一」打磨：起跳/落地加 squash & stretch，挥手前加 40–80ms 反向预备，举手与天线用 30–60ms 延迟跟随；新动作上线前当 checklist 用。
-  - **实现要点**：把「anticipation → action → overshoot → settle」写成 4 段关键帧约定；同组元素错峰 20–40ms；只用 `transform` / `opacity`，避免触发布局；压 Y 时略补 X 维持体积感；单段 120–600ms，留出可读的 settle 时间。
-  - **性能成本**：低（多数只是改现有 keyframes 的时序，不增加节点）。
-- **备注**：这是「动作质感」而不是新特效；改造成本最低、观感收益最稳。
-
-### A09 · Rive 的 State Machine 思路：动画片段 + 状态机
-
-- **类型**：动作（状态编排）
-- **链接**：[Rive · React runtime 文档](https://rive.app/docs/runtimes/react/react)
-- **一句说明**：把角色拆成「动画片段 + 状态机」：用输入（布尔/触发）驱动 idle / listen / think / speak 的自动流转与过渡，而不是在组件里堆 if/else。
-- **用到 Astra**：
-  - **触发时机**：重整现有「随机连招 + 状态气泡 + 闲置歇息 + 用户交互」调度——当前用 `setTimeout` 与多个 ref 拼出的状态，可收成一个显式状态机；「连招秀 / 外部会话状态 / 指针交互」作为触发器。
-  - **实现要点**：不引入 Rive 运行时与 `.riv` 文件；用 60–100 行纯 JS 写 `state → transition → onEnter/onExit` 表；用现有 `BOT_ACTIONS` 的 duration 推导 exit 定时；把「闲置歇息」「reduced motion」「连招秀」设为三个互斥的高优先级状态；用清理函数 / `AbortController` 防定时器泄漏。
-  - **性能成本**：低（重构不改渲染）；真的接 Rive 播放器则为中–高，不建议。
-- **备注**：只借状态机设计，不引入 Rive 资产或运行时。
+| 编号 | 名称 | 一句概念 | 成本 |
+| --- | --- | --- | --- |
+| 01 | 玄穹护盾（shield） | 六边能量盾从脚下升起罩住机体，硬吃一记后收拢。 | 低 |
+| 02 | 电弧过载（zap） | 天线蓄电劈出一道折线电弧，自己反被后坐力电得一抖。 | 低 |
+| 03 | 残像分身（clone） | 向侧边一闪，留下三具半透明残影再逐个回收。 | 低 |
+| 04 | 彩纸庆典（confetti） | 起跳撒出 56 片彩纸，落地后仰头看它们飘落。 | 中 |
+| 05 | 数据下载（download） | 五颗数据位落进胸口，进度环走满后「咕咚」吞下并亮出 100%。 | 低 |
+| 06 | 雷达扫掠（radar） | 头顶展开声呐盘，扫描束转一圈，四个回波依次亮起并锁定最后一个。 | 中 |
+| 07 | 磁力牵引（magnet） | 胸口变成磁极，八颗星屑与螺母被吸进来，「叮」地贴住再弹开。 | 低 |
+| 08 | 聚光灯（spotlight） | 追光打下，机器人先一愣，再优雅鞠躬谢幕。 | 中 |
+| 09 | 泡泡（bubble） | 鼓腮吹出七个透明泡泡，仰头看它们飘走、逐个破裂。 | 低 |
+| 10 | 喷嚏（sneeze） | 被星尘呛到，仰头憋气两下，「阿嚏」一声向后弹开。 | 低 |
+| 11 | 回声（echo） | 朝左边喊一嗓子，三道声波撞墙折返，越来越轻，最后回一声小的。 | 低 |
+| 12 | 过热（overheat） | 核心烧成琥珀色，抖动冒烟、弹出 92°C 警告，再强制重启。 | 中 |
+| 13 | 星门传送（portal） | 身前撕开一道椭圆星门，钻进去，从另一侧被弹出来。 | 高 |
+| 14 | 镜像（mirror） | 左侧浮出一面窄镜，镜中另一个 Astra 同步抬手，隔玻璃对掌后消散。 | 中 |
+| 15 | 数字雨（rain） | 头顶下起 0-9A-F 的小雨，它仰头伸手去接，被淋得甩头。 | 中 |
+| 16 | 心跳脉冲 `heartbeat` | 胸口两拍「lub-dub」牵出一段心电描线，整机随余震轻晃 | 低 |
+| 17 | 龙卷风 `tornado` | 一阵收窄的小旋风把机器人卷离地面、来回甩荡，再放回原位 | 中 |
+| 18 | 极光 `aurora` | 三条极光帘从身后游过，机器人仰头、天线像磁针般跟着摆 | 中 |
+| 19 | 彗星 `comet` | 压低、冲刺、沿弧回位，拖出一条渐隐的星尾 | 中 |
+| 20 | 果冻 `jelly` | 被戳一下后像果冻一样塌陷、过冲回弹、余震停住 | 中 |
+| 21 | 数据螺旋 `helix` | 两条数据链从底座盘上天线，双臂交替「拉」起螺旋 | 中 |
+| 22 | 警报 `siren` | 红光扫过、头部按拍左右摆，自己按掉开关后恢复冷静 | 中 |
+| 23 | 绽放 `bloom` | 十二片光瓣自胸口旋开，双臂像花萼上举、金粉升腾 | 中 |
+| 24 | 飘雪 `snow` | 十二片雪花落在周围，它缩肩、接雪、再抖掉天线上的雪帽 | 中 |
+| 25 | 飞吻 `kiss` | 单眼一眨、嘟嘴一吹，三枚唇印沿弧线飞向左上 | 低 |
+| 26 | 哨声 `whistle` | 嘟成「o」嘴吹一段六音滑哨，头顶亮起四级音阶与一条音高曲线 | 低 |
+| 27 | 皮影 `shadow` | 暖黄灯幕后，一只影子先抬手起舞，机器人晚半拍跟演 | 中 |
+| 28 | 蒸汽 `steam` | 长长呼出一口白汽，双肩下沉、胸口缓慢降温 | 中 |
+| 29 | 终端打字 `typewriter` | 跟着八拍敲完一行命令，「叮」一声换行、光标闪烁 | 低 |
+| 30 | 无线信号 `wifi` | 四格信号弧逐格点亮，数据包从天线落进胸口确认连接 | 低 |
 
 ---
 
-## 二、视觉特效（11 套）
+## 通用约定（实现前必读）
 
-### E01 · Matrix Decode（caption-matrix-decode）文字解码
-
-- **类型**：特效
-- **链接**：[caption-matrix-decode（hyperframes 组件文档）](https://github.com/heygen-com/hyperframes/blob/main/docs/catalog/components/caption-matrix-decode.mdx)
-- **一句说明**：字幕出现前逐字符用随机字母/符号「解码」，从左到右逐步锁定为最终文本；实现里用 seeded RNG 与字母数字字符集。
-- **用到 Astra**：
-  - **触发时机**：状态气泡文案切换时（「随时待命！」→「开心运行中！」→「搞定啦！」），或输入框 placeholder / 静态徽标的短暂解码。
-  - **实现要点**：把原文拆字符，在 300–500ms 内以 40–60ms 间隔随机替换为 `A-Z0-9#%&`，再逐位「定住」；只改 `textContent`，不新增 DOM 节点；用 seeded RNG 保证可复现；同一时间只跑一个；`prefers-reduced-motion` 下直接显示全文。
-  - **性能成本**：低（单行文本、几百毫秒、定时器结束即停）。
-- **备注**：仅参考字符解码的思路与参数量级，不拷贝其脚本。
-
-### E02 · GSAP ScrambleText：文本乱码回滚
-
-- **类型**：特效
-- **链接**：[ScrambleText · GSAP Docs](https://gsap.com/docs/v3/Plugins/ScrambleTextPlugin/)
-- **一句说明**：用一个 tween 让元素文字从随机字符逐步揭示为目标文本，可配置字符集与揭示方式；常用来做文字「解码 / 读取中」。
-- **用到 Astra**：
-  - **触发时机**：hover / focus 机器人时气泡标题的 rollover（「ASTRA-7」↔「连招秀」），或会话状态文字变化时的轻量「扫描」反馈。
-  - **实现要点**：和 E01 共用一套 text-scramble 工具函数即可，不引 GSAP；区别在触发是 hover/focus 的瞬时反馈而非状态切换；保持 `aria-label` 为最终文案（乱码仅视觉层），文字长度不同先占位避免抖动；结束后恢复原文。
-  - **性能成本**：低。
-- **备注**：与 E01 二选一先落地，或共用一个函数。
-
-### E03 · Magic UI Border Beam：沿边框巡游的光束
-
-- **类型**：特效
-- **链接**：[Border Beam · Magic UI](https://magicui.design/docs/components/border-beam)
-- **一句说明**：一条渐变光束沿容器圆角边框持续绕行，用来提示「活跃 / 聚焦」；参数有 `size`、`duration`、`delay`、`colorFrom / colorTo`、`reverse` 等。
-- **用到 Astra**：
-  - **触发时机**：输入框获得焦点 / 正在流式输出时；或连招秀开启时给气泡边框加一圈；idle 时静止，避免全天候耗电。
-  - **实现要点**：纯 CSS：绝对定位的伪元素用 `conic-gradient` 或 `linear-gradient` + `offset-path: rect()`，再用 `mask` 的 `content-box` 技巧只留 1.5px 边框；用现有青 / 香槟金主题 token 做 `--beam-from / --beam-to`；只对 `:focus-visible` 与「运行中」开启；动画只动 `transform: rotate()` 或 `offset-distance`。
-  - **性能成本**：低（约 1 个合成层；避免大面积 `filter: blur`）。
-- **备注**：补的是「活动态」语义，和现有静态青色描边互补。
-
-### E04 · lenticular-fx：柱状透镜切片翻转
-
-- **类型**：特效
-- **链接**：[subhadeeproy3902/lenticular（GitHub）](https://github.com/subhadeeproy3902/lenticular)
-- **一句说明**：用交错竖切片模拟柱状透镜卡片：指针左右移动时，奇偶竖条分别显示两层内容并互相翻转，像实体透镜卡片；纯 CSS，无 WebGL / Canvas。
-- **用到 Astra**：
-  - **触发时机**：指针悬停在状态气泡（如「随时待命！」↔ 显示小提示 / 快捷键）或首页星图徽记上，作为可探索彩蛋，不做常驻。
-  - **实现要点**：两层内容叠在同一网格，用 `repeating-linear-gradient(90deg, …)` 做奇偶条 mask；把 `--lens-offset`（0→1）随 `pointermove` 写到容器 CSS 变量（rAF 节流），奇偶条分别显示 A/B；`prefers-reduced-motion` 下直接显示 A；移出即复位。
-  - **性能成本**：中（常驻 mask 重绘 + pointermove；仅 hover 时启用、离开即停）。
-- **备注**：效果抢眼，只用在小元素（A7 铭牌 / 徽标），别给整个气泡。
-
-### E05 · Twitter Heart 式反应粒子爆发
-
-- **类型**：特效
-- **链接**：[Recreating the Twitter Heart Animation（CSS-Tricks）](https://css-tricks.com/recreating-the-twitter-heart-animation/)
-- **一句说明**：点赞时心形缩放 + `::before` 气泡 + `::after` 上一圈 box-shadow 粒子，是「单元素微交互爆发」的经典范式；文章也强调了粒子数、扩散半径与错峰参数。
-- **用到 Astra**：
-  - **触发时机**：会话完成（done）时在机器人头顶短爆一次；或点击投喂 / 复制成功时。与现有「emote 粒子（love 飘爱心、cheer 飘星星）」区分：这里是**点击瞬间的径向爆发**，不是持续飘升。
-  - **实现要点**：10–14 个绝对定位 `span`（或一个伪元素 + 多重 box-shadow），用 `--angle / --dist / --delay / --scale` 生成环形轨迹，`translate() scale()` + `opacity`，单次 500–700ms 后移除 / 归零；`pointer-events: none` + `aria-hidden`；粒子形状用 CSS 或现有星形 SVG，不用第三方 sprite 图片。
-  - **性能成本**：低（一次性 10–14 个合成层；结束后清空）。
-- **备注**：现有 emote 粒子已覆盖「情绪飘浮」；本项只补「点击 / 完成爆发」缺口，注意去重。
-
-### E06 · canvas-confetti：高性能一次性礼花
-
-- **类型**：特效
-- **链接**：[catdad/canvas-confetti（GitHub）](https://github.com/catdad/canvas-confetti)
-- **一句说明**：单 canvas 2D 的高性能 confetti；对象池、可配置粒子数 / 发射角度 / 重力，并支持 `disableForReducedMotion`。
-- **用到 Astra**：
-  - **触发时机**：只在重大成功时放一次小规模礼花（长任务完成、连招秀收官、手动庆祝）；普通回合完成继续用现有轻量反馈。
-  - **实现要点**：不引入库；自写 60–120 个粒子的 2D canvas 覆层，动画结束或页面隐藏即 `cancelAnimationFrame` 并移除 canvas；粒子用 4–6 种主题色小矩形 + 旋转；出生区域限制在右下角徽记附近，避免遮挡输入框；`prefers-reduced-motion` 直接不播；两次触发间隔 >= 3s。
-  - **性能成本**：中（短暂全屏绘制约 1–2s；默认不常驻）。
-- **备注**：已有点击星尘 / emote 粒子，所以这项必须保持「稀有、大事件」定位。
-
-### E07 · Sonar Echo：canvas 声呐扫描 / 回声环
-
-- **类型**：特效
-- **链接**：[Sonar Echo（ChatbotKit Blueprint 源码）](https://chatbotkit.com/hub/blueprints/arcade/conversations/v4ubc4mskr84jkmrd1jfshzy)
-- **一句说明**：Sonar Echo 小游戏用 canvas 画深海声呐：从中心扩散的扫描环把墙体和目标逐个照亮，并配合充能条与 HUD 读数。
-- **用到 Astra**：
-  - **触发时机**：`scan` / `telescope` 动作、连接中 / 等待首 token，或 `glitch` 之前的「探测」；每次 1.0–1.6s。
-  - **实现要点**：轻量方案是纯 CSS 三圈错峰 `scale` + `opacity`（可复用现有 ripple 骨架，但要加扫描扇形 / 亮度衰减 / 点阵）；或只在机器人周围 160×160 canvas 上画 2–3 个同心环 + 一条扫描线，捕捉「环经过目标才点亮」的时序感；可同步一声 700–1200Hz 下行短 ping。
-  - **性能成本**：中（CSS 环为低；canvas 方案仅 1.2s 的 rAF）。
-- **备注**：已实现 ripple 是「三圈错峰扩散轨道环」，本项差异要在扫描扇形 / 回波渐弱 / 与 `scan` 绑定；若太相似就只做扫描线 + 点阵回波。
-
-### E08 · Hologram HUD：全息投影式面板
-
-- **类型**：特效
-- **链接**：[Hologram HUD（picsart gen-ai-skills 参考，固定 commit）](https://github.com/picsart/gen-ai-skills/blob/2d22bade3e8b86967ebd34c80e5d082bc7194822/skills/visual-styles/references/hologram-hud.md)
-- **一句说明**：青色线框 + 扫描线 + 四角括号 + 等宽读数 + 轻微抖动构成「投影在空气中」的 HUD 语言；单一主色 + 一点琥珀警示。
-- **用到 Astra**：
-  - **触发时机**：状态气泡展开时（从底部向上「投」出）、会话详情 / 长任务进度浮层，或开机自检过场。
-  - **实现要点**：复用现有深空青配色；气泡加细线角括号（CSS 伪元素，最多 4 个）、`scanline`（低透明度 `repeating-linear-gradient`）与轻微 `opacity` 闪烁 / 几像素抖动；扫描线用 `translateY` + mask 动画，不重绘背景；正文保持 ≥12px 与足够对比度；`prefers-reduced-motion` 只留静态边框。
-  - **性能成本**：低（小面积、transform / opacity 为主；别对整页面板加滤镜）。
-- **备注**：与现有 `holo` 动作的「全息感」相近，可作为状态气泡的视觉升级；另一篇可参考 [Coherent Labs 的 Hologram UI 系列](http://assets.coherent-labs.com/blog/uitutorials/hologram-ui/hologram-ui-part-4/)。
-
-### E09 · Liquid Displace：SVG 湍流置换让内容「从水波里凝结」
-
-- **类型**：特效
-- **链接**：[liquid-displace（vawe 的动效配方，固定 commit）](https://raw.githubusercontent.com/vawe-hq/vawe/a55be5a7f37acd876649bf0cd4fb693203734193/site/public/moves/liquid-displace.md)
-- **一句说明**：用 `<feTurbulence>` 生成噪声 → `<feDisplacementMap>` 弯折图形/文字，并把 `scale` 从大动画到 0，让文字从液态扰动中稳定下来并保持清晰。
-- **用到 Astra**：
-  - **触发时机**：跃迁完成、CRT 唤醒的替代（或只在连招秀开始 / 结束时）；一次约 600ms 的转场，不做常驻。
-  - **实现要点**：给气泡或「星穹终端」徽标加一个 `<filter id="astra-liquid">`，`baseFrequency` 很低（0.004–0.01）、`numOctaves=2`，用 rAF / attribute 动画把 `scale` 从 18 → 0；滤镜区域放宽避免裁切，`color-interpolation-filters="sRGB"`；只作用于短时元素，动画结束必须移除 `filter`（SVG 滤镜会栅格化并掉抗锯齿、耗性能）；不支持或降动效时直接显示静态内容。
-  - **性能成本**：高（仅限 600ms 转场、限面积；这是全清单最贵的视觉项之一）。
-- **备注**：务必做降级与限时。
-
-### E10 · Matrix Rain 数字雨
-
-- **类型**：特效
-- **链接**：[Matrix rain animation using HTML5 canvas（CodePen）](https://codepen.io/Rizo/pen/oprarG)
-- **一句说明**：经典 canvas 数字雨：每列维护一个下落 y 坐标，按列画随机字符；主循环淡出旧帧、控制速度 / 字号。
-- **用到 Astra**：
-  - **触发时机**：长工具调用 / 「思考中」时，在状态气泡顶部或背后开一条 120–160px 高的「数据雨」窄带；仅 `data-state="working"` 且页面可见时运行，完成即停。
-  - **实现要点**：不要全屏！用小型 canvas（如 220×80，DPR 上限 2），14–16px 字号分列；每 2–3 帧推进一次而非每帧；字符集用 `0-9A-F` 与 `·`，避免渲染中文字符；颜色只有青 / 琥珀两档、低透明度；`visibilitychange` 时暂停；`prefers-reduced-motion` 关闭。
-  - **性能成本**：中（小 canvas 为低–中；千万别全屏常驻）。
-- **备注**：和现有「glitch 切片」气质一致但更持续；务必限时限区。
-
-### E11 · Aceternity Spotlight：跟随指针的局部聚光
-
-- **类型**：特效
-- **链接**：[Spotlight · Aceternity UI](https://ui.aceternity.com/components/spotlight)
-- **一句说明**：用 CSS 径向渐变 + 指针坐标在元素上打一束柔光，把注意力引向当前指针所在区域。
-- **用到 Astra**：
-  - **触发时机**：只用于首页 hero（星图徽记）或设置页大标题；不用于整个聊天流（会和内容阅读抢注意力）。
-  - **实现要点**：一个 `pointer-events: none` 的绝对/固定层，`background: radial-gradient(600px at var(--x) var(--y), rgba(95,243,255,.10), transparent 60%)`；`pointermove` 用 rAF 合并写 CSS 变量；移出窗口 / hover 结束隐藏；移动端不启用；放在现有 `body[data-dsh-astra-skin]` 作用域内的装饰层。
-  - **性能成本**：中（大面积的合成渐变会随指针重绘；rAF 节流并限制面积）。
-- **备注**：如采用建议做成 opt-in 或仅首页。
+- **登记**：`BOT_ACTIONS` 追加 `['<slug>', <ms>]`（`BOT_ACTION_TIMES` 自动派生）。slug = 小节标题括号里的名字 = `data-action` 值 = 音频 cue `action:<slug>` 的后缀。调度器在 `duration` 后把 `data-action` 置回 `none`，所以**所有 CSS 动画都写在 `.astra-bot[data-action='<slug>']` 作用域里**，属性一撤就停并复位；只有 canvas / JS 粒子要自己清理（仅 04、15 两套）。
+- **视觉坐标**：机身 SVG `viewBox="0 0 110 128"`、`overflow: visible`；渲染宽 `clamp(66px, 5.6vw, 86px)`，高按 110:128。常用锚点：天线菱形顶点 (55, 8)、双眼中线 y≈45、嘴 (55, 56.5)、胸口核心 (55, 87.2)、双臂 `x=22.5 / 80.5, y=77.5`（`transform-origin: 50% 12%`）、轨道中心 (55, 59)。叠加层用 px 定位时按机体盒（约 70–86 × 80–100px）留 ±90px 空间。**方向约定**：双臂向外张开 = 左臂 `rotate(+θ)`、右臂 `rotate(-θ)`；向内收 = 左 `-θ`、右 `+θ`（与现有 `cheer` 的 ±58° 一致）。
+- **可复用件**：SVG `.astra-bot__rig / __head / __eyeball / __eye / __eye-arcs / __cheeks / __mouth / __antenna / __antenna-ember / __orbit / __chest-core / __chest-ring / __attention / __sparkles`；叠加层 `.astra-bot__ripple / __holo / __burst / __spark / __emotes / __emote-item / __warpfield / __signal-arc`。**新增 DOM 一律 `aria-hidden="true"`、`pointer-events: none`；不得复用既有类名，也不得覆盖既有 keyframes**——特别地，`.astra-bot__bubble` 是对话气泡，09 的泡泡必须叫 `.astra-bot__soap`；`.astra-bot__ring`、`.astra-bot__spark` 也已被占用。新类统一 `.astra-bot__<本套名>-<部件>`。
+- **音频**：在 `createAstraSound()` 的 `CUES` 里加 `'action:<slug>'()`，只复用 `tone/noise/say/ping/bell/whisk` 与现有 `master`、limiter、`echo`（0.16s 反馈延迟）、`voiceScale`；不加新通道、不加音频文件、不发网络请求。`tone` 的 `at` 以**秒**计（文内动作毫秒 ÷ 1000），`noise` 的 `from/to` 是带通扫频 Hz；`say`/`ping`/`bell`/`whisk` 的实参顺序沿用现有 helper（`say(at,freq,to,dur,extra)`、`ping(at,freq,dur,gain,send)`、`bell(at,freq,dur,gain)`、`whisk(at,dur,from,to,gain,q)`）。`ping/bell/whisk` 不能声像定位；需要左右分布的用 `tone({...pan})` 或 `say(..., {pan})`，`pan` 限 ±0.46。**下文的 gain 是 `voiceScale=1` 基准**：自动连招会被 `play(name, 0.55)` 整体压到 55%，连招秀 0.9×，不要重复衰减；峰值沿用现有啾鸣 0.02–0.12 的量级，并注意 `play()` 自带同名 60ms 节流。允许尾音比动作多 100–250ms，但别压到下一拍。
+- **降级**：`prefers-reduced-motion: reduce` 下不进入这些一次性动作（现有 effect 已守卫）且 canvas 不启 rAF；`data-calm='true'` 时既有 `animation-play-state: paused !important` 会冻结 CSS 一次性动作、自动连招也不会在 calm 中发起；任何 rAF 在 `document.hidden` 时暂停/取消。所有视觉只用 `transform / opacity` + 少量 SVG 描边，**禁止整页滤镜、`backdrop-filter`、新第三方库、图片/音频文件与网络请求**。颜色只用现有 `--astra-accent(-bright)`、`--astra-bot-state`、暖橙 `#ff9b63 / #ffb36f / #ffc27a` 与成功绿态；`overheat` 一套临时改 `--astra-bot-state`（仅该套作用域）。
+- **触发模型**：延续现有调度——自动随机连招（`BOT_COMBOS` 随机抽，动作被 `play(..., 0.55)` 轻奏）、双击/气泡按钮的连招秀（0.9×）、点击（现有开合 + 星尘，不抢）、状态切换（working/waiting/done 的既有音效不动）。下文每套写明它该进哪类；**状态切换时刻已经有 `warp`/`wake`/`done`，除明确写出的 05 之外不要自行绑定**。
 
 ---
 
-## 三、音频 / 语音（10 套）
+### 01 · 玄穹护盾（shield）— 六边能量盾从脚下升起罩住机体，硬吃一记后收拢。
 
-### S01 · microquack：程序化机器人 droid voice
+- **动作**：`data-action='shield'`，1700ms。0–140ms 预备：`.astra-bot__rig` 下压 `scale(1.03, .94) translateY(2px)`，双眼 `scaleY(.55)`，双臂外张 ±18°。140–520ms 展开：rig 回弹上浮 `translateY(-5px)`，头仰 +3°，双臂内收护胸（左 `rotate(-38deg)`、右 `rotate(38deg)`，右臂晚 60ms）。520–1150ms 架盾：620ms 被撞一下——rig `translateX(-2px)` 后归位，620–900ms 间两次 1px 微颤；眼保持窄、天线灯最亮。1150–1400ms 收盾：rig/头/双臂回 0。1400–1700ms settle。关键帧百分比：0 / 8 / 31 / 36 / 41 / 68 / 82 / 100。眼只做缩放与提亮，不换眼型。
+- **特效**：在 `.astra-bot__orbit` 之后、`.astra-bot__rig` 之前追加 `<g class="astra-bot__shield">`（不另起 SVG，靠 `overflow: visible`；SVG 按 DOM 顺序绘制，放在 rig 前即位于机体之后，不遮脸，**不要给 SVG 子组写 z-index**）：3 条平顶六边形路径，圆心 (55, 66)，半径 46 / 53 / 60；外环 1.6px、内环 1px + `stroke-dasharray:4 6`，`pathLength="100"`，`stroke-dashoffset:100→0` 在 140–520ms 画完，三条错 50ms；一条 6% 透明青色多边形 `fill` 做 `opacity 0→.5→0`。6 颗 3×3px 菱形符文放在六边顶点内侧，`animation-delay: calc(var(--i) * 40ms)`，各自 140ms 内 `scale(.4)→1`、`opacity 0→.9→.6`。620ms 撞击瞬间追加六边冲击波：`scale(.9)→1.16`、`opacity .7→0`，220ms。1150ms 起外环先 `scale(1.06)` 再整组 `opacity→0`（1150–1400ms）。整组位于机体之后，不挡脸。成本 **低**：3 条描边路径 + 1 个 fill + 6 个 3px 菱形，只动 `transform/opacity/stroke-dashoffset`，无 filter。
+- **音频**：`action:shield`，收声约 1.45s。① 0.00s 罩体鼓起：`tone({freq:110→220, dur:.42, type:'sine', gain:.075, attack:.06, send:.35})`；0.05s 叠 `tone({freq:220→440, dur:.36, type:'triangle', gain:.045, attack:.04})`；0.02s `whisk(.02, .90, 700, 1600, .028, 1.4)`。② 0.14 / 0.24 / 0.34s 三声 `ping(.14, 880, .28, .032, .4)`、`ping(.24, 1174.66, .28, .032, .4)`、`ping(.34, 1568, .28, .032, .4)`，对应三组顶点点亮。③ 0.62s 撞击：`tone({freq:140→70, dur:.16, type:'sine', gain:.085, send:.12})` + `noise({at:.62, dur:.09, from:2200, to:600, gain:.035, q:1.2})`，与 620ms 冲击波同点。④ 1.15s 收盾：`tone({freq:330→165, dur:.28, type:'triangle', gain:.04})` + `whisk(1.15, .30, 1400, 420, .018, 1.1)`，尾音落 1.45s。
+- **触发 & 连招**：自动随机低权重（建议 1/3）；连招秀照播。**不绑状态切换**（提交时刻已有 `warp`/`launch`，两个整机位移会打架）。主连招「护盾反击」`['shield','zap','clone','confetti']` 的开场；也适合接在 `curious` 之后。
+- **时长 & 性能**：1700ms，`['shield', 1700]`；一次性；成本 **低**。降动效时不触发（CSS 也已被全局 `animation:none` 清掉）；calm 中不会发起连招。无 JS 节点增删，属性撤掉即复位。
+- **参考**：[Hologram HUD（picsart，固定 commit）](https://github.com/picsart/gen-ai-skills/blob/2d22bade3e8b86967ebd34c80e5d082bc7194822/skills/visual-styles/references/hologram-hud.md) — 借「单一青色 + 一层琥珀警示 / 线框 HUD」的配色与线框语汇；[MDN · stroke-dasharray](https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/stroke-dasharray) — 借 `pathLength` + `dashoffset` 的描边画入做法。盾形、符文节奏与音序原创，不复制其面板或代码。
+- **实现要点**：新类 `.astra-bot__shield`（`__shield-hex` ×3 / `__shield-fill` / `__shield-rune` ×6 / `__shield-impact`）；新 keyframes `astra-bot-shield-rig`、`-arm-left`、`-arm-right`、`-eye`、`-hex`、`-hex-fill`、`-rune`、`-impact`。复用 `.astra-bot__rig / __head / __arm--* / __eye / __antenna`。`stroke-dashoffset` 统一用 `pathLength="100"`，不要量周长。cue 加在 `CUES['action:shield']`。
 
-- **类型**：音频
-- **链接**：[microquack 在线演示](https://osolmaz.github.io/microquack/)
-- **一句说明**：为 Microduck 做的程序化 droid-voice：Rust 核心在浏览器用 WebAssembly 实时合成，不采样、不联网，参数化生成带金属共鸣的「说话」声。
-- **用到 Astra**：
-  - **触发时机**：唤醒 / 开机（「Astra online」短句）、连招秀开场、点「完成」时的礼貌应答；替代或叠加现有 25 个动作啾鸣中的 1–2 个「关键词」。
-  - **实现要点**：不引入 Rust / WASM；在现有 `createAstraSound()` 里用 2–3 个带通共振峰（formant）+ 锯齿震源 + 短包络做 60–100ms 的「droid syllable」；先做 2–3 个音节（hi / ok / yawn），靠音高轮廓表意而不是真实语音；复用现有 `AudioContext`、master 限压 / 回声链、静音偏好与首次手势解锁规则。
-  - **性能成本**：中（少量振荡器 + BiquadFilter；主要成本在调共振峰参数）。
-- **备注**：它本身是 Rust / WASM 参考实现；我们只学「共振峰 + 音高轮廓」的声音设计，不拷贝代码 / 音频。
+### 02 · 电弧过载（zap）— 天线蓄电劈出一道折线电弧，自己反被后坐力电得一抖。
 
-### S02 · Web Audio SFX 合成参数参考
+- **动作**：`data-action='zap'`，1100ms。0–90ms 蓄电：`__antenna` 先 `rotate(-10deg)`、眼睛 `scaleY(.35)`、rig 上提 2px。90–380ms 三连击（90 / 170 / 250ms）：rig 每次被后坐力顶得换向——`translate(2px,3px) rotate(2.8deg)` → `translate(-2px,1px) rotate(-2deg)` → `translate(1px,0)`，双眼弹开 `scale(1.12)`，双臂弹开 ±46°（左 +、右 −），天线回弹 `+6° → -3° → 0`。380–620ms 余震：rig 以 0.8px 幅度左右抖两下，天线余辉 `opacity` 两跳。620–950ms 恢复：rig 回 0，眼睛回 1，双臂收回。950–1100ms settle。百分比：0 / 6 / 9 / 15 / 21 / 28 / 34 / 44 / 60 / 100。
+- **特效**：在 SVG 内追加 `<g class="astra-bot__zap">`（`overflow: visible`，电弧可出 110×128 盒）。两条折线：主弧 `M55 8 L64 16 L58 22 L72 31 L68 38 L86 46 L92 42 L104 55`，副弧 `M55 8 L48 15 L53 21 L42 29 L46 37 L28 43 L22 41 L6 53`；各叠 2.4px 光晕（opacity .35）+ 1px 芯线（`#f2fdff`），共 4 条 `<path>`，另加 2 条 0.8px 分叉 `M72 31 L80 24 L88 28`、`M42 29 L35 23 L28 25`。全部 `pathLength="1"`、`stroke-dasharray:1`、`dashoffset:1→0`；每 130ms 闪一次，延迟 90 / 170 / 250ms（`astra-bot-zap-bolt`：0% 隐藏 → 15% 全亮 → 45% 画完 → 70% 渐隐 → 100% 0）。HTML 兄弟层 `<span class="astra-bot__zap-flash">`（`inset:0`，`radial-gradient(circle at 72% 32%, rgba(200,250,255,.55), transparent 46%)`）在 90 / 170 / 250ms 做三次 40–60ms 亮度脉冲；4 颗 3–4px 四角星 `.astra-bot__zap-spark` 从落点 (74%, 40%) 向外 10–24px、260ms，错 0 / 80 / 160ms；`.astra-bot__antenna-diamond` 在 380–620ms 余辉两跳。成本 **低**：6 条短路径 + 1 个径向闪光 + 4 个 4px 星。
+- **音频**：`action:zap`，约 1.0s。① 0.00–0.09s 蓄电：`tone({at:0, freq:180→900, dur:.10, type:'sawtooth', gain:.035, attack:.01, send:.15})` + `whisk(0, .10, 900, 2800, .018, 2.2)`。② 0.09s 主击：`noise({at:.09, dur:.09, from:3600, to:900, gain:.075, q:1.8})` + `tone({at:.09, freq:2400→180, dur:.10, type:'square', gain:.05, send:.18})` + `tone({at:.09, freq:90→40, dur:.14, type:'sine', gain:.09, send:.12})` 低频下坠。③ 0.17s：`noise({at:.17, dur:.06, from:3000, to:1100, gain:.055, q:2.0})` + `tone({at:.17, freq:1700→260, dur:.08, type:'square', gain:.038, send:.18})`；0.25s：`noise({at:.25, dur:.045, from:2600, to:1400, gain:.04, q:2.2})` + `tone({at:.25, freq:1200→420, dur:.08, type:'square', gain:.028, send:.18})`。④ 0.38–0.60s 残余噼啪：三记 `whisk(.38/.46/.54, .05, 3000, 1600, .015, 3)`。⑤ 0.62s 恢复轻哼：`say(.62, 520, 360, .09, {gain:.042, send:.2})`；0.78s `ping(.78, 880, .22, .018)`。三击与 90 / 170 / 250ms 的电弧、rig 换向、闪光同点。
+- **触发 & 连招**：自动随机 + 连招秀；主用「护盾反击」`['shield','zap','clone','confetti']` 第 2 拍（被护盾挡下后反手电回去）；也可选插 `['curious','zap','glitch','sleepy']` 当「好奇被电」的梗。不绑点击（点击已有星尘）。
+- **时长 & 性能**：1100ms，`['zap', 1100]`；一次性；成本 **低**。无 canvas/定时器；`prefers-reduced-motion` 下不触发；`data-calm` 下若属性被手动置上，CSS 暂停即静止。
+- **参考**：[Web Audio SFX 合成参数参考](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) — 借「短促方波 + 噪声带通扫频 + 低频 thump」的频段分工；[chr15m/jsfxr](https://github.com/chr15m/jsfxr) — 借 8-bit 方波音高下滑的「激光 / 短路」性格。只学参数走向，不用其预设 / 代码 / 导出 WAV。
+- **实现要点**：新类 `.astra-bot__zap`（SVG 组：`__zap-bolt` ×4 + 分叉 ×2）、`__zap-flash`、`__zap-spark` ×4；新 keyframes `astra-bot-zap-rig`、`-eye`、`-antenna`、`-arm-left`、`-arm-right`、`-bolt`、`-flash`、`-spark`。复用 `.astra-bot__antenna-diamond / __eye / __arm--*`。SVG 组放在 `.astra-bot__rig` 之后，保证电弧压在机体上。cue `action:zap`。
 
-- **类型**：音频（调音手册）
-- **链接**：[Web Audio API SFX Synthesis Reference（GitHub）](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md)
-- **一句说明**：一份 Web Audio 音效调参速查：波形性格（sine / square / saw）、包络形状（短促 / 中衰减 / 长淡出 / 起落）、频段感知、噪声与滤波用法。
-- **用到 Astra**：
-  - **触发时机**：不是触发时机而是「调音手册」——为新候选音（唤醒语音、错误、复制成功、连招收尾、轻提示）定包络与频段；也用于审计现有 25 音是否频段重叠。
-  - **实现要点**：按表分级：点击 40–80ms 指数衰减、通知 200–400ms、whoosh 300–600ms 带通扫频；每个 cue 留 3–6dB 峰值余量（现有 limiter 已兜底）；同一动作保持同一音色家族；避免高频长期占空。
-  - **性能成本**：低（仅设计参考，不增加运行时成本）。
-- **备注**：知识参考，不是可视化特效。
+### 03 · 残像分身（clone）— 向侧边一闪，留下三具半透明残影再逐个回收。
 
-### S03 · ZzFX：20 参数一行式音效合成
+- **动作**：`data-action='clone'`，1600ms。0–110ms 蓄势：rig `scale(.97, 1.05) translateX(3px)`（反向预备），双眼压成 `scaleX(.72)`。110–300ms 向左闪避：rig `translateX(-16px) scaleX(1.05) rotate(-2deg)`（`cubic-bezier(.2,.8,.25,1)`），头滞后先甩 `+5°` 再回正。300–560ms 定住：留在 -16px，头回拧 `+7°`（回头看残影），瞳孔 `translateX(+2px)`。560–900ms 收回：经 `+3px` 过冲后在 900ms 归 0。900–1400ms 三具残影自近到远依次收拢（各 260ms，起点 900 / 1020 / 1140ms）。1400–1600ms settle，1350ms 眨一次眼。百分比：0 / 7 / 19 / 35 / 44 / 56 / 69 / 100（对应 110 / 300 / 460 / 560 / 700 / 900 / 1400ms 附近）。
+- **特效**：新容器 `<span class="astra-bot__clones">`（`left:0; top:0; width:100%; height:100%`，`z-index:-1`）内放 3 个 `.astra-bot__clone`，每个含一个**迷你 SVG**（`viewBox 0 0 110 128`，只画 4 个形状：shell 轮廓、visor 圆角矩形、两只眼，**不复制整机 50 多个节点**）：`fill: color-mix(in srgb, var(--astra-accent-bright) 10%, transparent)`、`stroke: var(--astra-accent-bright)`、`stroke-width: 1.2`。三具内联变量 `--cx: 6px / 14px / 22px`、`--o: .34 / .22 / .13`、`--d: 130ms / 210ms / 290ms`，各自 `rotate(.6 / 1.2 / 1.8deg)`、`translateY(0 / -1 / -2px)`。动画 `astra-bot-clone-ghost 1250ms cubic-bezier(.18,.8,.3,1) both`：0% `opacity 0; translateX(-4px) scale(.96,1.02)` → 6% `opacity var(--o)` 到位 → 70% 保持 → 86% `opacity 0; translateX(0) scale(.94,.98)` → 100% 结束（三具分别在约 205 / 285 / 365ms 显形、1005 / 1085 / 1165ms 后收拢、1375 / 1455 / 1535ms 消失）。另加 2 条 `.astra-bot__clone-streak`（宽 74px、高 1px 的青色渐变线，top 36% / 58%），在 100ms 起 `translateX(18px→-44px)`、`scaleX(.5→1.2)`、`opacity .55→0`，280ms。成本 **低**：3 个 4 形状迷你 SVG + 2 条渐变线，仅 `transform/opacity`，无 blur/filter。
+- **音频**：`action:clone`，约 1.35s。① 0.10s 闪身：`whisk(.10, .22, 1600, 500, .05, 1.2)` + `tone({at:.10, freq:620→420, dur:.16, type:'triangle', gain:.048, send:.3})`。② 三具残影的三个「点」在 0.14 / 0.22 / 0.30s：`tone({at:.14, freq:1318.5, dur:.20, type:'sine', gain:.034, send:.45, pan:.28})`、`tone({at:.22, freq:987.77, dur:.22, type:'sine', gain:.026, send:.45, pan:.38})`、`tone({at:.30, freq:659.25, dur:.26, type:'sine', gain:.018, send:.45, pan:.46})`（音高递减、声像渐远离）。③ 0.56s 收回：`whisk(.56, .28, 600, 1900, .03, 1.4)` + `tone({at:.56, freq:420→620, dur:.18, type:'triangle', gain:.03, send:.3})`。④ 0.96s 合体：`say(.96, 520, 660, .10, {gain:.05, send:.35})`；1.08s `ping(1.08, 1046.5, .25, .024)`。
+- **触发 & 连招**：「护盾反击」第 3 拍（电回去之后留三个残影）；随机连招与连招秀均可。可选单独成组 `['clone','glance','wink','cheer']`「真假 Astra」。不绑点击 / 状态切换。
+- **时长 & 性能**：1600ms，`['clone', 1600]`；一次性；成本 **低**。不新增 rAF / 定时器；`prefers-reduced-motion` 下不触发；calm 下不发起。三具迷你 SVG 只创建一次、常驻隐藏，靠 `data-action` 驱动，勿每次 clone。
+- **参考**：[dylantarre/animation-principles](https://github.com/dylantarre/animation-principles) — 借「anticipation → follow-through、同组元素错峰」的编排原则（反向预备 110ms、头部滞后、残影依次回收）；[MDN · Web Animations API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API) — 用来判断这里用 CSS keyframes 即可、无需 WAAPI/JS 时间线。残影图形、节拍和音高设计原创。
+- **实现要点**：新类 `.astra-bot__clones`、`__clone`（内含 `.astra-bot__clone-svg`）、`__clone-streak` ×2；新 keyframes `astra-bot-clone-rig`、`-head`、`-eyes`、`-ghost`、`-streak`。复用 `.astra-bot__rig / __head / __eyeball / __eye`。残影的 SVG 路径从现有 shell / visor / eye 数据拷贝形状，但**不复用整机组件、不挂 `.astra-bot__svg` 类**，避免被既有整机选择器误伤。cue `action:clone`。
 
-- **类型**：音频
-- **链接**：[killedbyapixel/zzfx（GitHub）](https://github.com/killedbyapixel/zzfx)
-- **一句说明**：一个 <1KB 的微型音效生成器，用 20 个数值参数（音高、波形、包络、噪声、滑音等）现场合成各种游戏音效。
-- **用到 Astra**：
-  - **触发时机**：把现有手写啾鸣重构为「参数化音效表」：每个动作 = 一组 preset，新动作加一行预设即可；也适合连招秀里的连击音。
-  - **实现要点**：学「参数化」思想而非抄代码；参数映射到 `OscillatorNode` 频率 / 滑音、增益 ADSR、`BiquadFilter` 频率；共享 noise buffer；把 25 个 preset 写成 JS 数组，保留每个动作的专属音高走向。
-  - **性能成本**：低。
-- **备注**：ZzFX 本身 MIT（若直接复用代码需保留署名）；我们只用设计范式。
+### 04 · 彩纸庆典（confetti）— 起跳撒出 56 片彩纸，落地后仰头看它们飘落。
 
-### S04 · jsfxr（sfxr 的 JS 移植）：8-bit 复古音色
+- **动作**：`data-action='confetti'`，1900ms。0–150ms 下蹲：rig `scale(.94,1.06) translateY(2px)`，双臂后摆（左 -24° / 右 +24°）。150–380ms 起跳：rig 到 `translateY(-14px)`，离地瞬间 `scale(1.03,.97)`，双臂甩到左 +72° / 右 -72°，头 -4°。380–520ms 滞空：`translateY(-15px)`，`.astra-bot__eye-arcs`（笑眼弧）显示、`.astra-bot__eyeball` 隐去，嘴 `scale(1.3,1.5)`， cheeks `.62`。520–720ms 下落并落地：rig 回 0，700ms 压扁 `scale(1.06,.92)`，双臂回 ±30°，760ms 睁眼。720–840ms 回弹到 -3px；840–1000ms 站稳。1000–1600ms 看彩纸：瞳孔按 `translate(0,2px) → (-1.5px,0) → (1.8px,0) → (.5px,-1.5px)` 在 1050 / 1200 / 1350 / 1500ms 四段移动，头随 ±3°。1600–1900ms settle。百分比：0 / 8 / 20 / 27 / 38 / 44 / 53 / 84 / 100。
+- **特效**：新 `<canvas class="astra-bot__confetti">`（CSS 260×200px，`left:50%; bottom:48%; transform:translateX(-50%)`，`z-index:2`，`pointer-events:none`；缓冲按 `min(2, devicePixelRatio)` 设 520×400）。`action==='confetti'` 的 effect 里启一次 rAF：**56 片** = 150ms 起跳时从画布内双手位 `(96,152)` / `(164,152)` 各喷 20 片（速度 150–330px/s、竖直向上 ±26°、初速 vy -240…-420、重力 640px/s²、阻尼 0.99/帧、寿命 950–1350ms、自转 ±180–540°/s、横向 flutter `sin(age*6+phase)*6px`），520ms 落地时从 `(130,118)` 再补 16 片（±35°、180–300px/s、寿命 700–1000ms）。颜色 5 种：`#8cf1ff / #ffc27a / #ff9d7a / #b6a6ff / #f4f0d8`；形状 60% 4–7×2–4px 矩形、25% 1.5×7px 纸条、15% 3px 圆；每帧 `clearRect` 全画（画布透明、不依赖页面底色），DPR transform 缩放；**30fps 节流**（`if (now - last < 33) continue`），到 1600ms 或粒子清空即 `cancelAnimationFrame` 并 `clearRect`；`document.hidden` 就取消。另加 6 颗 `.astra-bot__confetti-star`（4 点星、5–7px，双手位，150ms 起 300ms 向外 22–32px 迸散）做「啪」的锐点。成本 **中**：小面积 canvas 约 1.5s + 6 个星形 span，**绝不全屏**。
+- **音频**：`action:confetti`，约 1.45s。① 0.14s 礼炮气：`whisk(.14, .18, 800, 3200, .045, 1.0)`；0.15s 爆点 `noise(.15, .05, from:5200, to:2400, gain:.06, q:2.4)` + `tone({at:.15, freq:180→80, dur:.08, type:'sine', gain:.06})`。② 0.22 / 0.30 / 0.38 / 0.46 / 0.58s 上行钟琴：`bell(.22, 523.25, .50, .045)`、`bell(.30, 659.25, .50, .042)`、`bell(.38, 783.99, .48, .038)`、`bell(.46, 1046.5, .42, .034)`、`bell(.58, 1318.5, .38, .030)`；0.64s `ping(.64, 1568, .30, .024)`。③ 0.52s 落地：`whisk(.52, .16, 2400, 800, .025, 1.2)`。④ 0.86 / 0.99 / 1.12 / 1.27s 纸片细响：`tone({at:.86, freq:2093, dur:.12, type:'sine', gain:.014, send:.5, pan:-.30})`、`tone({at:.99, freq:1760, dur:.12, type:'sine', gain:.014, send:.5, pan:.25})`、`tone({at:1.12, freq:2349, dur:.12, type:'sine', gain:.014, send:.5, pan:.10})`、`tone({at:1.27, freq:1568, dur:.12, type:'sine', gain:.014, send:.5, pan:-.20})`。爆点与 150ms 起跳、钟琴与 380ms 滞空、细响与飘落同拍。
+- **触发 & 连招**：连招秀收尾 / 大事件；主用「护盾反击」`['shield','zap','clone','confetti']` 最后一拍；也可做任意 combo 的收尾彩蛋（每轮连招秀最后一拍强制换 confetti）。**不要自动绑 `done`**——现有 `done` 已有四音和弦 + 星芒 + `done` 音效，会连环叠音。双击进入连招秀可当「开演礼花」。防抖：同一时刻只允许 1 个 confetti，两次触发间隔 ≥ 2.5s（`active` 标志 + 时间戳）。
+- **时长 & 性能**：1900ms，`['confetti', 1900]`；一次性；成本 **中**。canvas 在 1600ms 停 rAF 并清空，组件卸载 / 动作中断都要 `cancelAnimationFrame` + `clearRect`；`prefers-reduced-motion` 时不启动 canvas（连星星也不显示）；`document.hidden` 取消本轮。
+- **参考**：[catdad/canvas-confetti](https://github.com/catdad/canvas-confetti) — 借「发射角、初速、重力、旋转、`disableForReducedMotion`」的粒子参数模型与对象池思路；[CSS-Tricks · Recreating the Twitter Heart Animation](https://css-tricks.com/recreating-the-twitter-heart-animation/) — 借「以角度 + 距离参数化的短促爆发」的节拍（我们的第二发 16 片沿用此思路）。不引入第三方库、不抄其代码或贴图。
+- **实现要点**：新 `<canvas class="astra-bot__confetti">` + `.astra-bot__confetti-star` ×6；新 keyframes `astra-bot-confetti-rig`、`-arm-left`、`-arm-right`、`-head`、`-eyes`、`-mouth`、`-arcs`、`-star`。复用 `.astra-bot__eye-arcs / __eyeball / __cheeks / __mouth / __arm--*`。canvas effect 只在 `action === 'confetti'` 且 `!reducedMotion` 时启动，返回 cleanup。cue `action:confetti`。
 
-- **类型**：音频
-- **链接**：[chr15m/jsfxr（GitHub）](https://github.com/chr15m/jsfxr)
-- **一句说明**：sfxr 的 JS 移植，从预设（pickup / laser / explosion / coin 等）或参数生成 8-bit 复古音效，用 Web Audio API 播放，也可导出 WAV。
-- **用到 Astra**：
-  - **触发时机**：错误 / 警告、任务失败或「跳闸」状态用 8-bit 复古警示音；或作为连招秀中的「retro」变体。
-  - **实现要点**：不引入依赖；参考其方波 + 音高滑音的包络思路，用现有振荡器合成 1–2 个极短告警；只在 error 状态单独使用、音量低，避免和现有温柔提示音冲突；不引入双重音色体系。
-  - **性能成本**：低。
-- **备注**：sfxr / jsfxr 自身有开源许可；若复用预设参数需核对署名，不直接用其音频。
+### 05 · 数据下载（download）— 五颗数据位落进胸口，进度环走满后「咕咚」吞下并亮出 100%。
 
-### S05 · Tone.js：Transport 时间线与音符调度
+- **动作**：`data-action='download'`，1800ms。0–140ms 抬头「连接」：头 `rotate(-4deg) translateY(-1px)`，双眼 `scaleY(1.12)`，双臂开始前伸。140–900ms 接收：双臂前伸（左 -42° / 右 +42°），瞳孔盯上方 `translateY(-2px)` 并随数据位在 400 / 600 / 800ms 做 `-3 → -1.5 → -2.5px` 微跳；rig 在 300 / 520 / 750ms 轻浮 `-1px`。900–1040ms 吞咽：头点下 `translateY(3px)`，rig `scale(1.02,.96)`，960–1010ms 闭眼 `scaleY(.2)`，双臂落到 ±18°。1040–1300ms 满足：rig 弹 `-2px`，睁眼 `scale(1.05,1.1)`，cheeks `.6`，头 -3°；1300–1600ms 再点一次小头回正；1600–1800ms settle。百分比：8 / 50 / 58 / 63 / 72 / 89 / 100。
+- **特效**：新容器 `<span class="astra-bot__dl">`（`inset:0`，`z-index:1`）内 5 颗 `.astra-bot__dl-bit`：4×4px 圆角方块，`--x` 取 -10 / -5 / 0 / 5 / 10px，从 `top:60%` 处 `translateY(-56px)` 落到 `+4px`（胸口），`astra-bot-dl-fall 480ms cubic-bezier(.5,.05,.75,.45) both`，延迟 80 / 150 / 220 / 290 / 360ms，约 560–840ms 依次到达；`opacity 0→.95→.95→0`、`scale(.7→1)`，颜色 `var(--astra-accent-bright)`。SVG 里放在 `.astra-bot__rig` 之后（压在机体上）追加 `<g class="astra-bot__dl-ring">`：`<circle class="astra-bot__dl-progress" cx="55" cy="87.2" r="12.2">`，`fill:none`、`stroke-width:1.4`、`pathLength="100"`、`stroke-dasharray:100`、`stroke-dashoffset:100→0`，从 140ms 起 720ms 走满（`transform: rotate(-90deg)` 从 12 点方向走）；走满后 860–1050ms 整组 `scale(1.06)` 脉冲一次再淡出。900ms 起 `.astra-bot__dl-readout`（新文本节点，复用 emote 的等宽字体 + `text-shadow` 样式，但不挂 `.astra-bot__emote-item`）：`100%` 在胸口上方 `translate(-50%,-24px)` 上浮，`opacity 0→1→0`，0.65s。860ms 起 3 颗 `.astra-bot__dl-spark`（4 点星 5px）从胸口向 (-14,-14) / (0,-20) / (14,-14) 飞出 420ms。成本 **低**：5 个方块 + 1 个圆 + 1 段文字 + 3 颗星，只有 `transform/opacity/stroke-dashoffset`。
+- **音频**：`action:download`，约 1.4s。① 0.00s 建链：`tone({at:0, freq:660→990, dur:.18, type:'sine', gain:.045, attack:.02, send:.35})` + `whisk(0, .25, 1200, 2600, .02, 1.6)`。② 0.12–0.84s 进度底：`tone({at:.12, freq:330→660, dur:.72, type:'triangle', gain:.03, attack:.12, send:.3})` + `whisk(.12, .72, 700, 2200, .014, 2.0)`。③ 0.56 / 0.63 / 0.70 / 0.77 / 0.84s 五次落位：`ping(.56, 880, .09, .026, .4)`、`ping(.63, 987.77, .09, .026, .4)`、`ping(.70, 1174.66, .09, .026, .4)`、`ping(.77, 1318.5, .09, .026, .4)`、`ping(.84, 1568, .09, .026, .4)`，与五颗数据位到达同点。④ 0.86s 完成：`bell(.86, 1046.5, .45, .045)` + `ping(.94, 1568, .30, .028)` + `tone({at:.86, freq:130→90, dur:.10, type:'sine', gain:.05})`；0.96s 吞咽 `say(.96, 440, 520, .08, {gain:.038, send:.25})`。⑤ 尾音自然衰减到约 1.35s。
+- **触发 & 连招**：主用「数据补给」`['download','magnet','bounce','cheer']` 开场；自动随机低权重；连招秀照播。**可选状态切换**：进入 `working` 后等 `launch`/`warp` 的 1.9s 播完再排入（现有 effect 里 `setTimeout(..., 2000)`，不要与 `emitLaunch` 同帧），同一轮 working 只播一次。不绑点击。
+- **时长 & 性能**：1800ms，`['download', 1800]`；一次性；成本 **低**。无 rAF；`prefers-reduced-motion` 下不触发；calm 下自动连招不发起；属性撤销即复位。
+- **参考**：[caption-matrix-decode（hyperframes 组件文档）](https://github.com/heygen-com/hyperframes/blob/main/docs/catalog/components/caption-matrix-decode.mdx) 中「逐字符 / 逐个落定」的时序 → 本文的五颗数据位逐个落位 + 逐声 `ping`；[Tone.js](https://github.com/Tonejs/Tone.js) — 借 Transport 的「按 `audioCtx.currentTime` 提前排时间表」思路，把 5 声 tick 一次排完（不引入库）。不复制其实现或素材。
+- **实现要点**：新类 `.astra-bot__dl`、`__dl-bit` ×5、`__dl-readout`、`__dl-spark` ×3，SVG 内 `__dl-ring` / `__dl-progress`；新 keyframes `astra-bot-dl-rig`、`-head`、`-eyes`、`-arm-left`、`-arm-right`、`-fall`、`-progress`、`-ring`、`-readout`、`-spark`。复用 `.astra-bot__rig / __head / __eyeball / __eye / __arm--* / __cheeks` 与 `__chest-core`（吞咽时让核心 `scale 1→1.25` 一次即可，不必单独 keyframe）。cue `action:download`。
 
-- **类型**：音频
-- **链接**：[Tonejs/Tone.js（GitHub）](https://github.com/Tonejs/Tone.js)
-- **一句说明**：Web Audio 之上的高层框架，提供 Transport、合成器与效果器，适合把多音符序列（琶音、和弦、节奏）按时间精确调度。
-- **用到 Astra**：
-  - **触发时机**：把「连招秀开场四音」「完成四音和弦」「跃迁三声星尘铃」做成真正的节拍序列，并与动作时长精确对齐；或给连招秀加一段低频节奏 bed（默认关闭）。
-  - **实现要点**：不引入 Tone.js（体积大且与现有 engine 重复）。借其 Transport 思路：以 `audioCtx.currentTime` 为基准排时间表（lookahead scheduler），用 `setTimeout` 只做提前量唤醒；所有音符在 `currentTime + delta` 精确起播；连招秀每次动作开始复用同一基准；静音 / 页面隐藏时取消调度。
-  - **性能成本**：低（纯调度很轻）；若引入 Tone.js 则为中–高，不建议。
-- **备注**：只借调度模型。
+### 06 · 雷达扫掠（radar）— 头顶展开声呐盘，扫描束转一圈，四个回波依次亮起并锁定最后一个。
 
-### S06 · Web Speech API 的 SpeechSynthesis：可选「真实语音」
+- **动作**：`data-action='radar'`，1800ms。0–160ms 展开：rig 上浮 `translateY(-3px)`，头先偏左 `rotate(-3deg)`，瞳孔放大 `scale(1.05,1.1)`，天线灯提亮。160–1050ms 扫掠：头从 -3° 缓慢转到 +2°，`.astra-bot__eyeball` 的 `translateX` 从 -2px 线性跟到 +2px（200–900ms），`.astra-bot__orbit` 在 `data-action='radar'` 下把 `animation-duration` 放慢到 2.4s；身体尽量静（rig 只从 -3px 漂到 -3.5px），不学 `scan` 那样上下巡扫。1050–1200ms 锁定：头「咔」地转向右 `rotate(+6deg)`，眼睛 `scale(1.1,1.08)`，rig 右移 1.5px，天线余辉一跳。1200–1500ms 保持、轻点一下头；1500–1800ms 头与身体回正 settle。百分比：0 / 9 / 12 / 58 / 64 / 83 / 100。
+- **特效**：新 `<span class="astra-bot__radar">`，150×150px，`left:50%; top:42%; transform:translate(-50%,-50%); z-index:-1`（在机体后，不挡脸）。底环用一张 `radial-gradient(circle, transparent 0 30.8%, …31% 31.6%…, transparent 31.8% 63.4%, …63.6% 64.1%…, transparent 64.3% 96%, …96.2% 97%…, transparent 97.2%)` 画出半径 32% / 64% / 97% 的三圈细环（青色 26% / 16% / 10%）。`.astra-bot__radar-sweep` 铺满容器、`border-radius:50%`：`conic-gradient(from 0deg, transparent 0 300deg, color-mix(in srgb, var(--astra-accent-bright) 6%, transparent) 300deg, color-mix(… 42%) 352deg, color-mix(… 70%) 360deg)`，`animation: astra-bot-radar-sweep 1.05s linear .17s both`（`rotate(0→360deg)`，`transform-origin:center`）。4 颗 3px 回波点 `.astra-bot__radar-blip` 用内联 `left/top` 定在：40° → `79% / 16%`、135° → `82% / 82%`、210° → `28% / 89%`、300° → `11% / 28%`；扫束 2.917ms/度，对应亮起时刻约 287 / 564 / 783 / 1045ms，`animation-delay` 直接写 287 / 564 / 783 / 1045ms，关键帧 `astra-bot-radar-blip 300ms ease-out both`：0% `opacity 0; scale(.3)` → 25% `opacity 1; scale(1.4)` → 55% `.9 / 1` → 100% `opacity 0; scale(.8)`。第 4 颗（300°，1045ms）改挂 `--lock`：用 `astra-bot-radar-lock 700ms ease-out 1045ms both` 停在 `opacity .9; scale(1)`，并配一个 16×16px 的 `.astra-bot__radar-lock` 小方框（1px 青边、圆角 3px + 中心 2px 点）在 `11% / 28%` 处以 `scale(.6)→1.06→1`、420ms 弹出。整层 `astra-bot-radar-in 1.8s both`：0% `opacity 0; scale(.92)` → 9% `opacity 1` → 76% 保持 → 100% `opacity 0; scale(1.03)`。成本 **中**：一张 150×150 旋转 `conic-gradient` 约 1.05s + 4 个 3px 点；无 filter / 无 canvas。
+- **音频**：`action:radar`，约 1.6s。① 0.00s 开机：`tone({at:0, freq:220→440, dur:.14, type:'sine', gain:.05})` + `whisk(0, .20, 500, 1400, .015, 1.5)`。② 0.17–1.22s 扫描底噪：`tone({at:.17, freq:110, dur:1.05, type:'sine', gain:.022, attack:.15, send:.2})`、`tone({at:.17, freq:220, dur:1.05, type:'sine', gain:.011, attack:.15, send:.2})`，再叠一条很轻的上行 `tone({at:.17, freq:200→330, dur:1.05, type:'sine', gain:.012, attack:.2})`。③ 三颗普通回波在 0.29 / 0.56 / 0.78s：`tone({at:.29, freq:1174.66, dur:.12, type:'sine', gain:.022, attack:.005, send:.5, pan:-.32})`、`tone({at:.56, freq:1318.5, dur:.12, type:'sine', gain:.022, attack:.005, send:.5, pan:.30})`、`tone({at:.78, freq:1568, dur:.12, type:'sine', gain:.022, attack:.005, send:.5, pan:-.15})`。④ 1.05s 锁定：`ping(1.05, 1760, .42, .05, .6)` + `ping(1.13, 2349.3, .32, .03, .55)`（`ping(at,freq,dur,gain,send)`）+ `say(1.05, 660, 880, .10, {gain:.04, pan:.25, send:.35})`。⑤ 1.45s 尾音：`tone({at:1.45, freq:1760→880, dur:.30, type:'sine', gain:.016, send:.5})`。回波三声与三颗 blip（287 / 564 / 783ms）对齐，锁定双 ping 与 1045ms 的 blip / 头转向对齐。
+- **触发 & 连招**：自动随机 + 连招秀；主用「回声定位」`['radar','echo','glance','curious']` 开场（扫到目标后接 `echo` 喊一嗓子）。**不要与 `scan` / `telescope` 同帧**（信号弧 / 视窗扫描会叠）；不要绑点击（点击有星尘）。
+- **时长 & 性能**：1800ms，`['radar', 1800]`；一次性；成本 **中**。无 rAF；`prefers-reduced-motion` 下不触发；`data-calm` 中自动连招不发起。旋转只作用在 `.astra-bot__radar-sweep` 一个层上，`will-change: transform` 可仅在此层加。
+- **参考**：[Sonar Echo（ChatbotKit Blueprint）](https://chatbotkit.com/hub/blueprints/arcade/conversations/v4ubc4mskr84jkmrd1jfshzy) — 借「扫描线扫过、目标才被点亮」的时序逻辑（本文把 4 颗 blip 的亮起时刻按扫束角速度反算）；[MDN · conic-gradient](https://developer.mozilla.org/en-US/docs/Web/CSS/gradient/conic-gradient) — 借 `conic-gradient` 做拖尾扇面的写法。不做 canvas 声呐、不做目标墙体，也不复制其 HUD 视觉。
+- **实现要点**：新类 `.astra-bot__radar`、`__radar-sweep`、`__radar-blip` ×4（第 4 颗加 `--lock`）、`__radar-lock`；新 keyframes `astra-bot-radar-in`、`-sweep`、`-blip`、`-lock`、`-rig`、`-head`、`-eyes`、`-antenna`。复用 `.astra-bot__orbit` / `__antenna-ember` / `__eyeball` / `__eye`。blip 位置写成内联 `left/top` 百分比，不要把角度写进 JS。cue `action:radar`。
 
-- **类型**：音频（语音合成）
-- **链接**：[SpeechSynthesis · MDN](https://developer.mozilla.org/en-US/docs/Web/API/SpeechSynthesis)
-- **一句说明**：浏览器内置的文字转语音接口：用 `SpeechSynthesisUtterance` 设文案、音高、语速、音量与音色；`getVoices()` 异步可得，`voiceschanged` 事件会通知更新。
-- **用到 Astra**：
-  - **触发时机**：只做「用户显式开启」的可选彩蛋——唤醒时说一句「Astra 已上线」，任务完成时说「搞定啦」；默认**关闭**，在气泡静音开关旁加二级「语音」开关（localStorage 单独持久化）；不在每个状态自动播报。
-  - **实现要点**：与静音偏好分开存 key（如 `astra-skin.voice`）；关闭 / 卸载 / 切页时 `speechSynthesis.cancel()`，避免队列堆积；`getVoices()` 可能为空，要监听 `voiceschanged`；按语言选 voice，音高略高（约 1.15）、语速略快（约 1.05）；遵守首次手势解锁；各平台可用性 / 音色差异大，必须静默降级。
-  - **性能成本**：低（浏览器内建）；但语音可用性与延迟因环境而异。
-- **备注**：把「语音」做成 opt-in 是控制预期与隐私风险的关键。
+### 07 · 磁力牵引（magnet）— 胸口变成磁极，八颗星屑与螺母被吸进来，「叮」地贴住再弹开。
 
-### S07 · Pink Trombone：声门脉冲 + 声道共振峰
+- **动作**：`data-action='magnet'`，1400ms。0–140ms 蓄势：rig 后仰 `translateX(3px)`，双臂外张（左 +28° / 右 -28°），眼睛 `scaleY(.7)`，头低 `+3°` 盯住胸口，核心 `scale 1.2`。140–700ms 牵引：双臂内收扫向胸口（左 -62° / 230ms / 右 +62° / 230ms），rig 被吸得前倾 `translateX(-1px)`，头 `+5°`、瞳孔 `translateY(2px)`，核心放大到 `1.8`。700–800ms 吸附：rig `translateY(-2px)` 弹一下再落 `scale(1.02,.97)`，双臂收到最紧（左 -82° / 右 +82°）再松到 -72° / +72°，眼睛 `scale(1.1)`，cheeks `.55`。800–1040ms 保持：核心 `1.2` 轻搏，头偏 -2° 点一下。1040–1300ms 弹开：双臂甩出（左 +42° / 右 -42°），rig 上弹 `-4px` 回 0，头抬 -3°，眼睛睁圆。1300–1400ms settle。百分比：0 / 10 / 50 / 57 / 74 / 100。
+- **特效**：新 `<span class="astra-bot__magnet">`（`left:50%; top:56%; width:0; height:0; z-index:-1`）。① 两道 `.astra-bot__magnet-ring`（96px / 70px 的虚线圆，1px `dashed` 青 38%，`translate(-50%,-50%)`）从 `scale(1.45)` 向心收到 `scale(.25)`、`opacity 0→.5→0`，560ms / 480ms，延迟 140 / 220ms（`.astra-bot__magnet-ring` 用 `astra-bot-magnet-ring 560ms cubic-bezier(.55,0,.9,.4) both`；第二个提前 80ms 结束）。② 8 颗 `.astra-bot__magnet-bit` 用极坐标：内联 `--ang`（15 / 60 / 110 / 155 / 200 / 250 / 295 / 335deg），`transform: rotate(var(--ang)) translateX(60px) rotate(calc(-1 * var(--ang)))` 收到 `translateX(9px)` 并自转 240°；`astra-bot-magnet-bit 400ms cubic-bezier(.55,0,.9,.4) both`，延迟 120 + i×28ms（120–316ms），约 520–716ms 全部吸到；`opacity 0→.95→.25`、`scale .5→.92`。其中 5 颗是四角星（复用 `.astra-bot__spark` 的 `clip-path` 多边形，变量 `--star`，青色）、3 颗是 6px 菱形「螺母」（`--bolt`，`#ffc27a`，中心留 2px 暗点）。③ 700ms 吸附帧：`<span class="astra-bot__magnet-snap">` 28px 圆环，`astra-bot-magnet-snap 220ms ease-out .70s both`：`scale(.5)→1.9`、`opacity 0→.9→0`；同时 `.astra-bot__chest-core` 改走 `astra-bot-magnet-core 1.4s both`（`scale 1→1.5→2.2→1.2→1`，用更高优先级选择器覆盖常驻 `astra-bot-core`，动作结束自动还原）。④ 1040ms 松开：6 颗 `.astra-bot__magnet-spark`（4 点星 4–6px）以 `--ang: 0 / 60 / 120 / 180 / 240 / 300deg` 从胸口 `translateX(28px)` 弹出，380ms（`opacity .95→0`、`scale .6→1.1`）。成本 **低**：2 环 + 8 小件 + 1 环 + 6 星，全 `transform/opacity`。
+- **音频**：`action:magnet`，约 1.4s。① 0.00s 磁场起：`tone({at:0, freq:70→92, dur:.55, type:'sawtooth', gain:.028, attack:.10, send:.2})` + `tone({at:.02, freq:140→184, dur:.50, type:'sine', gain:.035, attack:.12})`。② 0.12s 牵引气流：`whisk(.12, .50, 300, 1800, .04, 1.0)`；4 声收紧 tick 在 0.18 / 0.26 / 0.34 / 0.42s：`tone({at:.18, freq:220, dur:.06, type:'triangle', gain:.022, send:.25})`、`tone({at:.26, freq:330, …同参})`、`tone({at:.34, freq:440, …同参})`、`tone({at:.42, freq:587.33, …同参})`（音高逐级上扬）。③ 0.70s 吸附：`tone({at:.70, freq:1100→180, dur:.14, type:'sine', gain:.08, send:.3})` + `whisk(.70, .05, 3000, 1200, .05, 2.0)` + `bell(.72, 1568, .25, .028)`（金属「叮」）；0.78–1.0s 只留 `tone({at:.78, freq:392, dur:.22, type:'sine', gain:.015, send:.25})` 的余振。④ 1.04s 弹开：`whisk(1.04, .25, 2400, 500, .05, 1.3)` + `tone({at:1.04, freq:392→1046.5, dur:.20, type:'triangle', gain:.042, send:.35})`；1.16s `ping(1.16, 1318.5, .30, .028)`。
+- **触发 & 连招**：主用「吸星大法」`['magnet','stargaze','love','cheer']` 开场；也做「数据补给」`['download','magnet','bounce','cheer']` 第 2 拍（吞完数据顺手吸星屑）；自动随机 + 连招秀。不绑点击。
+- **时长 & 性能**：1400ms，`['magnet', 1400]`；一次性；成本 **低**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。核心缩放用作用域覆盖，结束后回到常驻 `astra-bot-core`，不要改全局 `.astra-bot__chest-core`。
+- **参考**：[CSS-Tricks · Recreating the Twitter Heart Animation](https://css-tricks.com/recreating-the-twitter-heart-animation/) — 把「角度 + 距离」的径向粒子公式**反向**用作向心吸附；[dylantarre/animation-principles](https://github.com/dylantarre/animation-principles) — 借「先反向蓄势（后仰 140ms）再动作 + 过冲 + settle」。不复用其心形、box-shadow 粒子或素材。
+- **实现要点**：新类 `.astra-bot__magnet`、`__magnet-ring` ×2、`__magnet-bit` ×8（`--star` / `--bolt`）、`__magnet-snap`、`__magnet-spark` ×6；新 keyframes `astra-bot-magnet-rig`、`-head`、`-eyes`、`-arm-left`、`-arm-right`、`-ring`、`-bit`、`-snap`、`-core`、`-spark`。复用 `.astra-bot__chest-core / __cheeks / __eye`。cue `action:magnet`。
 
-- **类型**：音频（语音合成）
-- **链接**：[Pink Trombone 在线演示](https://dood.al/pinktrombone/)（另见 [FAUST 的 Pink Trombone 库文档](https://faustlibraries.grame.fr/libs/pinktrombone/)）
-- **一句说明**：一个「裸手」语音合成器：用声门脉冲驱动声道模型，通过改变声道形状连续发出元音 / 辅音——用很少的 DSP 就能做出「像在说话」的拟声。
-- **用到 Astra**：
-  - **触发时机**：给 `giggle`（咯咯笑）、`sleepy`（呵欠）加一点类人声的共振峰；或做 droid 语调的 hello / huh? / aha! 三连。
-  - **实现要点**：借「源–滤波器」模型：锯齿 / 脉冲波作声门源，2–3 个 bandpass 共振峰（如 700 / 1200 / 2600Hz，随元音目标滑动），加轻微 vibrato 与包络；用 `BiquadFilterNode` 串 / 并联即可；不移植完整声道模型，不引入大代码。
-  - **性能成本**：中（多个滤波节点 + 参数自动化；单次 <200ms，节点可复用）。
-- **备注**：若走这条路，可与 A07 的简化口型同步：元音切换时张合嘴。
+### 08 · 聚光灯（spotlight）— 追光打下，机器人先一愣，再优雅鞠躬谢幕。
 
-### S08 · PannerNode：把声音放到机器人所在方位
+- **动作**：`data-action='spotlight'`，1800ms。0–160ms 被光打到：rig `translateY(-2px)`，双眼 `scale(1.05,1.15)`，天线 `rotate(-4deg)`，双臂微张 ±10°。160–400ms 反应：头 `rotate(-5deg) translateY(-2px)`（仰看灯），瞳孔上移 -2px，rig 再抬 2px，双臂慢慢打开。400–700ms 鞠躬：rig `translateY(5px) scale(.99,.95)`，头 `translateY(3px)`（低头），双臂向两侧摊开（左 +52° / 右 -52°），`__eye` 压成 `scaleY(.22)` 的闭眼弧线，cheeks `.65`，嘴变弯。700–900ms 保持鞠躬。900–1100ms 起身并过冲：rig `translateY(-3px)`，头回 0 再仰 `-4°`，眼睛 `scale(1.08)`，双臂收到 ±36°。1100–1500ms 挺胸保持：rig `+1px`，双臂 ±20°，cheeks `.5`，核心轻脉动。1500–1800ms settle 回 0。百分比：0 / 9 / 22 / 39 / 50 / 61 / 83 / 100。
+- **特效**：① `<span class="astra-bot__spot">`：`position:absolute; left:50%; bottom:52%; width:200px; height:190px; margin-left:-100px; z-index:-1;`，`background: linear-gradient(180deg, color-mix(in srgb, #e8fcff 46%, transparent) 0%, color-mix(in srgb, var(--astra-accent-bright) 22%, transparent) 46%, transparent 100%)`；`clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%)`；`-webkit-mask-image / mask-image: linear-gradient(180deg, rgba(0,0,0,.95), transparent 92%)`；`transform-origin: 50% 0`；`astra-bot-spot-cone 1.8s cubic-bezier(.2,.8,.2,1) both`：0% `opacity 0; scaleX(.18)` → 8% `.5 / .65` → 14% `.9 / 1.03` → 18% `1 / 1` → 60% `.95` → 100% `opacity 0; scaleX(1.06)`。② `<span class="astra-bot__spot-pool">`：126×26px 椭圆地面光斑，`left:50%; bottom:4%; translateX(-50%)`，`radial-gradient(closest-side, color-mix(in srgb, var(--astra-accent-bright) 34%, transparent), transparent 72%)`，在 180ms 亮、1600ms 灭。③ 7 颗 `.astra-bot__mote`（2px 圆点、白/青 55% 透明）撒在光锥 x 34–66%、y 8–40% 处，`--dx` ±6px，`astra-bot-mote 1.5s linear both`，延迟 250 + i×110ms：`opacity 0→.55→0`、`translateY(-6px→46px)`。④ `.astra-bot__spot-glint`：1 颗 8px 四角星在灯口（left 24% / top 2%），160ms 与 980ms 各闪一次，共 0.52s。整层用 `z-index:-1` 放在机体后（不染机身），光锥 `opacity` 峰值 ≤ .95。成本 **中**：1 个 200×190 渐变/裁剪/遮罩层约 1.8s + 7 颗微粒，**不做 `pointermove` 追光、不铺满整页**。
+- **音频**：`action:spotlight`，约 1.85s。① 0.16s 一愣：`ping(.16, 1568, .20, .03)` + `whisk(.14, .10, 900, 2400, .018, 1.6)`。② 0.20s 灯落：`tone({at:.20, freq:90→55, dur:.18, type:'sine', gain:.08, send:.12})` + `noise(.20, .06, from:2200, to:800, gain:.025, q:1.2)`。③ 0.42–1.22s 鞠躬时的暖垫：四个 `tone` 同起 `at:.42`，`freq: 196 / 246.94 / 293.66 / 369.99`（Gmaj7）、`type:'triangle'`、`dur:.80`、`gain:.028`、`attack:.12`、`send:.45`、`pan:-.20 / -.07 / .07 / .20`；`whisk(.42, .28, 500, 1200, .02, 1.1)` 作衣摆风。④ 0.92–1.42s 起身的「掌声」亮度：`noise({at:.92, dur:.50, from:1800, to:3600, gain:.018, q:.7, attack:.15, send:.2})`，叠 3 声小闪 `ping(.98, 1396.9, .18, .02)`、`ping(1.07, 1760, .18, .018)`、`ping(1.16, 2093, .16, .016)` 在 0.98 / 1.07 / 1.16s。⑤ 1.50s 收束：`bell(1.50, 783.99, .60, .030)`。
+- **触发 & 连招**：主用「舞台谢幕」`['spotlight','wave','dance','cheer']` 的**第 2 位**（showcase 的第 1 个动作按现有逻辑不播 `action` cue，放第 2 位才听得到 spotlight 的灯落 + 和弦）；自动随机权重可低（0.5）。不绑点击 / 状态切换。若单独随机抽到，首个动作仍按现有 0.55× 轻奏。
+- **时长 & 性能**：1800ms，`['spotlight', 1800]`；一次性；成本 **中**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。光锥用 `clip-path + mask` 的静态层 + 一次性 `transform/opacity`，不随指针重绘。
+- **参考**：[Spotlight · Aceternity UI](https://ui.aceternity.com/components/spotlight) — 借「多层柔光 + 径向/线性渐变叠加」的舞台光质感（我们改成固定光锥，不做 pointermove 全页光斑，以免重绘）；[dylantarre/animation-principles](https://github.com/dylantarre/animation-principles) — 借鞠躬的 anticipation（抬头 240ms）与起身 overshoot。不照搬其组件代码。
+- **实现要点**：新类 `.astra-bot__spot`、`__spot-pool`、`__mote` ×7、`__spot-glint`；新 keyframes `astra-bot-spot-rig`、`-head`、`-eye`、`-arm-left`、`-arm-right`、`-cone`、`-pool`、`-mote`、`-glint`、`-antenna`。复用 `.astra-bot__eye / __cheeks / __chest-core / __antenna`。cue `action:spotlight`。
 
-- **类型**：音频
-- **链接**：[PannerNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/PannerNode)
-- **一句说明**：Web Audio 的空间音频节点：用位置 / 朝向 / 距离模型决定声像与衰减，支持 HRTF。
-- **用到 Astra**：
-  - **触发时机**：当机器人从右下角游弋到窗口另一侧时，让动作音效的声像跟随它；或点击机器人时从它所在方位发声。
-  - **实现要点**：不需要完整 3D —— 用机器人 DOM 的 `getBoundingClientRect()` 中心映射到 `-1..1`，在现有 `master` 后串一个 `StereoPannerNode`，`pan.setValueAtTime(…, currentTime)`；左右仅 ±0.25–0.4，避免刺耳；不支持 StereoPanner 时回退到不声像。
-  - **性能成本**：低。
-- **备注**：参考 PannerNode 的空间化概念，实现用 StereoPanner 更划算。
+### 09 · 泡泡（bubble）— 鼓腮吹出七个透明泡泡，仰头看它们飘走、逐个破裂。
 
-### S09 · Erie：把状态数据「唱」出来（数据声化）
+- **动作**：`data-action='bubble'`，1700ms。0–220ms 吸气：rig `scale(.97,1.05) translateY(1px)`，头 -2°，cheeks 提亮到 `.65`，眼 `scaleY(.78)`。220–560ms 吹气：头 `+5°`，rig `translateX(1px) rotate(1.2deg)`，`.astra-bot__cheeks ellipse` 以 `transform-box: fill-box` 鼓到 `scale(1.7,1.4)`，`.astra-bot__mouth` 收成小圆 `scale(.72,1.22) translateY(.4px)`。560–900ms 放气：cheeks 慢慢回落，rig 回正，瞳孔上移 `-2.5px`，头在 760ms 仰到 -4°。900–1150ms 欣赏：眼 `scale(1.05)`，头 980 / 1080ms 左右各偏 ±2.5°，双臂微抬 ±14°。1150–1320ms 破裂反应：1220ms 头后缩 `translateY(-1.5px)` 一次、眼 `scaleY(.2)` 眨一下（1220–1280ms）。1320–1700ms settle；cheeks 回 `.22`。百分比：13 / 33 / 53 / 68 / 78 / 100。
+- **特效**：新 `<span class="astra-bot__soap">`（`left:50%; top:45%; width:0; height:0; z-index:1`，**不叫 bubble，避免撞已有对话气泡**）。7 颗 `.astra-bot__soap-item`：直径 7 / 9 / 11 / 13 / 15 / 17 / 12px；`border:1px solid color-mix(in srgb, var(--astra-accent-bright) 60%, transparent)`、`border-radius:50%`、`background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.85) 0 9%, rgba(255,255,255,.22) 13%, transparent 37%), radial-gradient(circle at 68% 74%, color-mix(in srgb, var(--astra-accent-bright) 22%, transparent) 0 20%, transparent 46%)`；`::before` 一颗 2px 白高光点（28% / 26%，`opacity .9`）——**无 filter / 无 blur**。延迟 300 / 390 / 480 / 570 / 660 / 750 / 840ms，时长 1000–1250ms，`--dx` -36…+38px、`--dy` -66…-112px；`astra-bot-soap-rise`：0% `opacity 0; scale(.2)` → 10% `opacity .85; scale(1)` → 35% 到 `(.4dx, .32dy)` → 70% 到 `(.78dx, .7dy)` → 100% `opacity 0; translate(var(--dx), var(--dy)) scale(1.12)`。其中第 3 / 5 / 7 颗改挂 `astra-bot-soap-pop`（同路径，但 78% 处 `scale(1.28); opacity 0` 并在 100% 保持消失）：破裂时刻约 1.18s / 1.35s / 1.51s；同时各配一个 `.astra-bot__soap-ring`（22px 圆环，破裂点起 240ms 从 `scale(.6)→1.65`、`opacity .6→0`），`animation-delay` 1.16 / 1.33 / 1.49s。成本 **低**：7 个 ≤17px 的渐变圆 + 3 个环。
+- **音频**：`action:bubble`，约 1.6s。① 0.02–0.22s 吸气：`noise({at:.02, dur:.20, from:500, to:1400, gain:.028, q:1.0, attack:.08, send:.15})` + `tone({at:.02, freq:260→420, dur:.18, type:'sine', gain:.028, attack:.06})`。② 0.22s 吹气：`tone({at:.22, freq:520→300, dur:.28, type:'sine', gain:.035, attack:.04, send:.3})` + `whisk(.22, .35, 900, 500, .024, 1.8)`。③ 七声 `bloop` 在 0.34 + i×0.09s（0.34 / 0.43 / 0.52 / 0.61 / 0.70 / 0.79 / 0.88s）：`tone({at, freq: (320 + i*40) → (320 + i*40) * 1.85, dur:.09, type:'sine', gain:.034, attack:.008, send:.4, pan: -.32 + i*.105})`（音高逐颗上升、声像由左扫到右）。④ 0.56–1.30s 的轻底：`noise(.56, .70, from:1100, to:1600, gain:.012, q:1.1, attack:.2, send:.1)`。⑤ 破裂三声在 1.16 / 1.34 / 1.50s：`ping(1.16, 1568, .07, .026, .35)`、`ping(1.34, 1760, .07, .024, .35)`、`ping(1.50, 2093, .07, .022, .35)`，各叠 `noise(at, .03, from:2400, to:800, gain:.018, q:2.5)` 的小破泡。
+- **触发 & 连招**：主用「泡泡恶作剧」`['bubble','giggle','peek','wink']` 开场；也做「雨夜观星」`['rain','stargaze','bubble','sleepy']` 第 3 拍；自动随机 + 连招秀。不绑点击 / 状态切换。
+- **时长 & 性能**：1700ms，`['bubble', 1700]`；一次性；成本 **低**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。`z-index:1` 只盖在机体前，气泡透明不挡按钮（`pointer-events:none`）。
+- **参考**：[liquid-displace（vawe，固定 commit）](https://raw.githubusercontent.com/vawe-hq/vawe/a55be5a7f37acd876649bf0cd4fb693203734193/site/public/moves/liquid-displace.md) — 借「气泡边缘折射 / 液态高光」的视觉概念，但**不引入 `feTurbulence`**，改用静态 `radial-gradient` 高光 + 1px 描边；[killedbyapixel/zzfx](https://github.com/killedbyapixel/zzfx) — 借「单个正弦从低频快速滑到高频」的 bloop 参数化思路（我们手写 `tone` 调参，不引库）。不复制其代码 / 资源。
+- **实现要点**：新类 `.astra-bot__soap`、`__soap-item` ×7（3 个 `--pop`）、`__soap-ring` ×3；新 keyframes `astra-bot-bubble-rig`、`-head`、`-eyes`、`-cheek`、`-mouth`、`-arm-left`、`-arm-right`、`-soap-rise`、`-soap-pop`、`-soap-ring`。复用 `.astra-bot__cheeks ellipse / __mouth / __eyeball / __eye`；cheeks 的 `transform-box: fill-box; transform-origin: center` 在作用域里补上。cue `action:bubble`。
 
-- **类型**：音频
-- **链接**：[Erie: A Declarative Grammar for Data Sonification（arXiv）](https://ar5iv.labs.arxiv.org/html/2402.00156)
-- **一句说明**：一篇数据声化语法论文：把数据变量映射为音高 / 时长 / 音量 / 音色等听觉通道，用 Web Audio + Web Speech 编译播放，让人能用「听」感知趋势。
-- **用到 Astra**：
-  - **触发时机**：给「长任务进度 / 生成速度」一个可选听觉化——随等待时长或完成比例缓慢变化（很轻）；或把「空闲 → 运行 → 完成」做成固定三音动机而非随机 chirp。
-  - **实现要点**：不做科研级声化；借其「变量 → 听觉通道」映射表：progress 0→1 映射音高上行，状态映射到固定音程序列；只在用户开启声音时播放且限速（最多约 1s 一次提示）；不得用语音读出令牌数等敏感信息；保持现有静音 / 音量规则。
-  - **性能成本**：低。
-- **备注**：更像产品策略灵感；若做，建议先只做「完成方式」的固定动机，最不容易吵。
+### 10 · 喷嚏（sneeze）— 被星尘呛到，仰头憋气两下，「阿嚏」一声向后弹开。
 
-### S10 · AudioWorklet：低延迟自定义 DSP 的入口
+- **动作**：`data-action='sneeze'`，1400ms。0–420ms 憋气：头仰 `rotate(-8deg) translateY(-1.5px)`，天线 `±5°` 打颤；300ms 起眼 `scaleY(.32)`、360–480ms 闭上 `scaleY(.08)`；双臂收向脸（左 -26° / 右 +26°）；420ms rig 后仰 `translateY(-2px) rotate(-1.5deg)`。420–620ms 两个「hitch」：420ms 头再仰 -10°，520ms 突然向下 1.5px 又弹回，580ms 头到 -12°、rig -2.5px。620–780ms 爆发：头猛甩 `rotate(+9deg) translateY(3px)`，rig 后坐 `translateX(-9px) translateY(2px) scale(1.03,.95) rotate(2.4deg)`，双臂甩开（左 +44° / 右 -44°），眼挤成 `scaleY(.18)`。780–1000ms 回弹：rig 经 `+3px` 在 940ms 归 0，头 `-4° → 0`，双臂到 ±16° 再收，900ms 睁眼。1000–1400ms 收尾：1080ms 眨眼，1120 / 1180ms 头 -3° / +2° 轻甩两下，rig 回正。百分比：0 / 16 / 30 / 37 / 44 / 50 / 56 / 64 / 71 / 100。
+- **特效**：新 `<span class="astra-bot__sneeze">`（`left:50%; top:45%; width:0; height:0; z-index:1`）。① 9 颗 `.astra-bot__sneeze-drop`（圆点 2.5–5px，`color-mix(in srgb, var(--astra-accent-bright) 72%, #fff)`，`opacity .55`）从嘴前向右下扇形喷出：`--dx` 22 / 30 / 26 / 38 / 44 / 34 / 50 / 40 / 30px，`--dy` 4 / 10 / 16 / 8 / 20 / 26 / 14 / 30 / 34px；`astra-bot-sneeze-drop 380ms cubic-bezier(.15,.7,.3,1) both`，延迟 620ms（各自 +0–30ms 抖动）：0% `opacity 0; scale(.3)` → 12% `opacity .9` → 100% `opacity 0; translate(var(--dx), calc(var(--dy) + 16px)) scale(.85)`（重力下坠 16px）。② 3 道 `.astra-bot__sneeze-puff`（18–30px 高的弧：`border-left:1.5px solid color-mix(in srgb, var(--astra-accent-bright) 60%, transparent); border-radius:50%`）在 620 / 680 / 740ms 依次从嘴前向右推出 22px，`opacity .65→0`、`scale(.5→1.3)`，340ms。③ 3 颗 `.astra-bot__sneeze-star`（4 点星 4–6px）从 620ms 向 `(-14,-10) / (16,-16) / (28,-6)` 飞 300ms 后消失。④ 复用 cheeks 在 620–900ms 提到 `.8`。成本 **低**：9 滴 + 3 弧 + 3 星，全部 `transform/opacity`，无 filter。
+- **音频**：`action:sneeze`，约 1.3s。① 0.06–0.56s 吸气：`noise({at:.06, dur:.50, from:280, to:1100, gain:.032, q:1.1, attack:.22, send:.15})` + `tone({at:.06, freq:180→460, dur:.50, type:'sine', gain:.024, attack:.20})`。② 两次 hitch 在 0.42 / 0.52s：`tone({at:.42, freq:520→640, dur:.05, type:'triangle', gain:.03, send:.15})`、`tone({at:.52, freq:620→700, dur:.05, type:'triangle', gain:.03, send:.15})`。③ 0.62s 主爆发：`noise({at:.62, dur:.16, from:4200, to:700, gain:.075, q:1.35, attack:.005, send:.2})` + `tone({at:.62, freq:980→170, dur:.16, type:'sawtooth', gain:.032, attack:.004, send:.18})` + `tone({at:.62, freq:140→48, dur:.22, type:'sine', gain:.08, send:.15})` + `say(.63, 880, 220, .15, {gain:.055, send:.2})` + `whisk(.63, .12, 2600, 900, .045, 2.0)`（下滑音 + 方噪 + 低频 = droid 的「阿嚏」）。④ 0.80s 回弹轻哼：`say(.80, 300, 520, .12, {gain:.042, send:.2})` + `whisk(.82, .06, 900, 500, .018, 1.2)`。⑤ 0.98s 抽鼻子：`noise(.98, .12, from:900, to:1600, gain:.018, q:2.0, attack:.02, send:.15)`；1.00s `ping(1.00, 880, .25, .02)`。爆发帧与 620ms 的甩头、水滴、气浪同点，hitch 音与 420 / 520ms 的两下耸肩对齐。
+- **触发 & 连招**：主用「喷嚏小剧场」`['curious','sneeze','shield','sleepy']`（好奇凑近 → 被星尘呛到 → 吓出护盾 → 犯困）；自动随机 + 连招秀。不绑点击 / 状态切换。
+- **时长 & 性能**：1400ms，`['sneeze', 1400]`；一次性；成本 **低**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。嘴部 `scale` 只作用于 `.astra-bot__mouth`，不要改其 path。
+- **参考**：[microquack 在线演示](https://osolmaz.github.io/microquack/) — 借「源–滤波 + 音高轮廓的 droid 音节」声设计（这里用下滑 saw + 噪声带通 + 低频实现一个「阿嚏」音节，不引 Rust/WASM、不采音）；[dylantarre/animation-principles](https://github.com/dylantarre/animation-principles) — 借 420ms 长 anticipation、两次 hitch、爆发后回弹 follow-through 的节奏。均为原创参数。
+- **实现要点**：新类 `.astra-bot__sneeze`、`__sneeze-drop` ×9、`__sneeze-puff` ×3、`__sneeze-star` ×3；新 keyframes `astra-bot-sneeze-rig`、`-head`、`-arm-left`、`-arm-right`、`-eye`、`-antenna`、`-drop`、`-puff`、`-star`。复用 `.astra-bot__head / __antenna / __eye / __cheeks`。cue `action:sneeze`。
 
-- **类型**：音频
-- **链接**：[AudioWorklet · MDN](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
-- **一句说明**：允许在独立音频线程运行自定义处理脚本（AudioWorkletProcessor），实现主线程之外的低延迟合成 / 处理。
-- **用到 Astra**：
-  - **触发时机**：短中期不必上；当引入 S01 / S07 的连续 formant / 物理模型、或需要实时包络跟随（把音频映射到口型）时，再把「重型」音频迁到 worklet。
-  - **实现要点**：`audioWorklet.addModule()` 需安全上下文，模块常用 Blob / URL 加载（要测 CSP）；重 DSP 放 worklet，主线程只发参数消息；保留不支持时的 oscillator 退化路径；现在 25 个啾鸣用普通节点已够。
-  - **性能成本**：中（音频线程独立，但引入复杂度与 CSP / 打包约束）。
-- **备注**：技术储备项，不是必须。
+### 11 · 回声（echo）— 朝左边喊一嗓子，三道声波撞墙折返，越来越轻，最后回一声小的。
+
+- **动作**：`data-action='echo'`，1500ms。0–180ms 吸气：头 `rotate(-4deg)`，眼 `scale(1.05,1.12)`，嘴微张。180–460ms 喊：头向前 `rotate(+4deg) translateX(-1.5px)`，rig `translateX(-2px) rotate(-1.2deg)`，双臂张开（左 +30° / 右 -26°，右侧略收），嘴 `scale(1.2,1.5)`，眼放大。460–900ms 侧耳听：头偏左 `rotate(-7deg) translateX(-1.5px)`，`.astra-bot__eyeball` `translateX(-3.2px)`，嘴合上，antenna `rotate(-6deg)`，身体静止。900–1080ms 听到回音：rig 轻弹 `translateY(-2px)`，头转到 `+4deg`，眼 `scaleY(.85)`（笑），cheeks `.4`。1080–1500ms 收尾：头回 0、瞳孔回中，1250ms 眨眼，浮动静止。百分比：0 / 12 / 31 / 60 / 72 / 100。
+- **特效**：新 `<span class="astra-bot__echo">`（`left:50%; top:40%; width:0; height:0; z-index:1`）。① 3 道 `.astra-bot__echo-wave`：22×38px 的竖弧，`border-left:2px solid color-mix(in srgb, var(--astra-accent-bright) 75%, transparent); border-radius:50%`，位于嘴左前（`translate(-10px, 4px)` 起）；`astra-bot-echo-wave 760ms cubic-bezier(.15,.6,.3,1) both`，延迟 180 / 300 / 420ms：0% `opacity 0; translate(0,0) scale(.6,.7)` → 12% `opacity .8` → 100% `opacity 0; translate(-58px, 0) scale(1.1,1.45)`（越远越大、越淡）；三道错 120ms，左移单向、**不做环形扩散**。② `.astra-bot__echo-wall`：1px 宽、32px 高的竖向光墙，放在 `left:50%` 左移约 70px 处（`translateX(-70px)`），`background: linear-gradient(180deg, transparent, var(--astra-accent-bright), transparent)`，`box-shadow: 0 0 6px` 同色；400ms 出现（`opacity .35`），在 760 / 880 / 1000ms 三次被声波点亮（`opacity .75 → .15` 三跳），1200ms 淡出。③ `.astra-bot__echo-reflect`：16×26px 的小弧，在 1.02s 从 `translateX(-54px)` 向右弹回，1.30s 到 `translateX(-6px)`（`opacity .45→0`、`scale(.9,.8)→(.7,.7)`，300ms）。④ 1.30s 在嘴前点一颗 4px `.astra-bot__echo-dot`（`scale .4→1.2→0`，300ms）。成本 **低**：3 弧 + 1 墙线 + 1 回弧 + 1 点，全 `transform/opacity`。
+- **音频**：`action:echo`，约 1.6s。① 0.18s 喊：`say(.18, 620, 780, .22, {gain:.07, attack:.04, send:.5})` + 低八度 `tone({at:.18, freq:310→390, dur:.22, type:'sine', gain:.028, send:.5})` + `whisk(.18, .30, 600, 1400, .02, 1.2)`。② 撞墙折返的三声回声（与 760 / 880 / 1000ms 的墙线亮起同点、逐个变轻变暗）：`say(.76, 880, 740, .17, {gain:.036, pan:-.42, send:.55, type:'sine'})`、`say(.88, 740, 622, .14, {gain:.024, pan:-.30, send:.6, type:'sine'})`、`say(1.00, 622, 523.25, .12, {gain:.016, pan:-.18, send:.6, type:'sine'})`。③ 1.28s 回程小回音：`say(1.28, 523.25, 587.33, .14, {gain:.028, pan:.25, send:.6})`；1.40s `ping(1.40, 1046.5, .30, .018)`。现有 `echo` 发送（0.16s 反馈）会再添尾巴，`send .5–.6` 已够湿，不要另建 delay 节点；声像从 -0.42 渐回 -0.18 再跳到 +0.25，让「左边出去、右边回来」。
+- **触发 & 连招**：主用「回声定位」`['radar','echo','glance','curious']` 第 2 拍（雷达扫到目标后喊一声），自动随机 + 连招秀；可作连招秀开场。**不与 `radar` 同帧**（radar 在前）；不绑点击 / 状态切换。
+- **时长 & 性能**：1500ms，`['echo', 1500]`；一次性；成本 **低**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。弧线放左侧以避免右侧贴边裁切（机体默认 `right:10px`）。
+- **参考**：[PannerNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/PannerNode) — 借「按方位分布声像」的听觉空间化思路（此处退化为 `pan` 值，不做 HRTF / 3D）；[DelayNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/DelayNode) — 借「离散回声拍点」概念，用 `at` 偏移 + 现有 echo send 实现，不额外建节点。不复制代码。
+- **实现要点**：新类 `.astra-bot__echo`、`__echo-wave` ×3、`__echo-wall`、`__echo-reflect`、`__echo-dot`；新 keyframes `astra-bot-echo-rig`、`-head`、`-eyes`、`-mouth`、`-arm-left`、`-arm-right`、`-wave`、`-wall`、`-reflect`、`-dot`。复用 `.astra-bot__eyeball / __mouth / __antenna`。cue `action:echo`。
+
+### 12 · 过热（overheat）— 核心烧成琥珀色，抖动冒烟、弹出 92°C 警告，再强制重启。
+
+- **动作**：`data-action='overheat'`，2200ms。作用域里把 `--astra-bot-state` 临时改成 `#ff9b63`（眼、光晕、轨道、核心一并变暖橙；light theme 若对比不足换 `#d9793f`）。0–200ms 升温：rig `translateY(-1px)`，双臂僵在 ±6°，眼 `scaleY(.72)`，核心快速搏动。200–800ms 抖动：`astra-bot-overheat-shake` 让 rig 以约 75ms 一步做 `translateX(±1.5px) rotate(±1.4deg)` 的 8 步抖动；头 `+5°`，双臂下垂（左 -10° / 右 +10°），眼 `scaleY(.5)`。800–1500ms 过载瘫软：rig `translateY(4px) scale(.985,.95)`，头 `+10° translateY(2px)`，双臂更垂（左 -16° / 右 +16°），1300–1500ms 眼闭成 `scaleY(.12)`；`.astra-bot__visor` 在 34 / 48 / 62% 做 `opacity .55 / .7 / .45` 的掉帧闪烁。1500–1750ms 重启：rig 弹起 `translateY(-3px)`，1580ms 睁大眼，1600 / 1680ms 头 ±4° 甩两下，双臂弹开 ±18°。1750–2000ms 恢复：rig / 头 / 臂回 0，核心回 `1`。2000–2200ms settle。百分比：0 / 9 / 36 / 68 / 80 / 100。
+- **特效**：① 3 条 `.astra-bot__heat-wave`：2×22px 的竖向波浪（`border-left:1.5px solid rgba(255,155,99,.55); border-radius:50%`），放在头上 x 38% / 50% / 62%、`top:-8%`，`astra-bot-heat-wave 1.2s ease-out both`，延迟 300 / 500 / 700ms：0% `opacity 0; translateY(6px)` → 25% `opacity .7` → 100% `opacity 0; translateY(-26px) skewX(-14deg) scaleY(1.15)`。② 5 团 `.astra-bot__steam`（9–14px 圆，`radial-gradient(circle, rgba(255,255,255,.55) 0 20%, rgba(255,210,180,.22) 45%, transparent 70%)`）从双耳（左 16% / 右 84%，top 26%）交替冒：`--dx` ∓14px、`--dy` -26…-36px，`astra-bot-steam 650ms ease-out both`，延迟 850 / 980 / 1110 / 1240 / 1370ms，`opacity 0→.55→0`、`scale .5→1.5`。③ 6 颗 `.astra-bot__ember`（3–5px 四角星，`#ffc27a` + `drop-shadow(0 0 4px #ffc27a)`）从胸口向上外溅：`--ang` -35°…35°，`translateX` 14→26px，`astra-bot-ember 520ms ease-out both`，延迟 820 + i×60ms。④ `92°C` 读数 `.astra-bot__readout`（9px 等宽、`#ffc27a`、`text-shadow: 0 0 8px rgba(255,155,99,.6)`）在 `left:64%; top:16%`，`astra-bot-heat-readout .8s ease-out .95s both`（`opacity 0→1→0`、上浮 -18px）。⑤ 复用现有 `.astra-bot__attention` 警示徽：作用域里 `opacity` 由 `astra-bot-heat-attn .9s steps(1,end) .86s both` 打开，三次闪烁（约 1.0 / 1.15 / 1.3s）后 1.7s 收起。⑥ `.astra-bot__chest-core` 的 `astra-bot-magnet-core` 式覆盖改为 `astra-bot-overheat-core 2.2s`（`scale 1→1.45→1.2→1.5→1`，与抖动同频）。成本 **中**：5 团蒸汽 + 6 颗 ember + 3 条热线 + 1 段读数 + SVG 闪烁；仍是 `transform/opacity`。
+- **音频**：`action:overheat`，约 1.95s。① 0.00s 升温：`tone({at:0, freq:330→520, dur:.20, type:'sawtooth', gain:.025, attack:.05, send:.15})` + `tone({at:.04, freq:110→140, dur:.30, type:'sine', gain:.04, send:.2})`。② 三组警告双音（0.25→0.34、0.62→0.71、0.99→1.08s；三组的 `gain` 依次取 .030 / .028 / .024）：每组先 `tone({at:.25, freq:880, dur:.09, type:'square', attack:.004, send:.15})` 再 `tone({at:.34, freq:660, dur:.09, type:'square', attack:.004, send:.15})`（后两组把 `at` 顺延到 .62→.71、.99→1.08，`gain` 同上）——高-低、逐组变轻。③ 0.85s 蒸汽：`noise(.85, 1.0, from:2600, to:700, gain:.045, q:.8, attack:.12, send:.12)` + `whisk(1.0, .5, 1800, 5000, .022, .9)`。④ 1.20s 机械降频：`tone({at:1.20, freq:440→110, dur:.50, type:'sawtooth', gain:.028, attack:.05, send:.2})` + `tone({at:1.20, freq:220→55, dur:.55, type:'triangle', gain:.04, send:.2})`。⑤ 1.50s 重启：`say(1.50, 330, 660, .12, {gain:.05})` + `ping(1.62, 1046.5, .25, .028)`（1.62s）+ `whisk(1.55, .35, 500, 200, .01, 1.1)`。警告音与 8 步抖动、掉帧闪烁对齐；重启音落在 1500ms 的弹起。
+- **触发 & 连招**：主用「过载四连」`['dance','overheat','glitch','sleepy']` 第 2 拍（蹦迪 → 过热 → 短路 → 瘫睡）；自动随机 + 连招秀。不绑点击 / 状态切换（`waiting` 的 attention 徽另属 waiting 状态，不要同帧触发）。
+- **时长 & 性能**：2200ms，`['overheat', 2200]`；一次性；成本 **中**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。`--astra-bot-state` 只在 `[data-action='overheat']` 作用域内覆盖，属性撤销即回原色；不要写 inline style。
+- **参考**：[chr15m/jsfxr](https://github.com/chr15m/jsfxr) — 借 8-bit 方波高-低双音作「故障 / 过载」警示（这里降增益、限三组，不套用其预设）；[Hologram HUD（picsart，固定 commit）](https://github.com/picsart/gen-ai-skills/blob/2d22bade3e8b86967ebd34c80e5d082bc7194822/skills/visual-styles/references/hologram-hud.md) — 借「单一主色 + 一点琥珀警示」的 HUD 配色（只在该套里把主色临时换成暖橙）。不复制代码与素材。
+- **实现要点**：新类 `.astra-bot__heat` 下的 `__heat-wave` ×3、`__steam` ×5、`__ember` ×6、`__readout`；新 keyframes `astra-bot-overheat-shake`、`-rig`、`-head`、`-arm-left`、`-arm-right`、`-eye`、`-core`、`-flicker`、`-heat-wave`、`-steam`、`-ember`、`-readout`、`-heat-attn`。复用 `.astra-bot__attention`（已有 SVG 徽，仅用 CSS 打开）/ `__visor` / `__chest-core` / `__eye`。cue `action:overheat`。
+
+### 13 · 星门传送（portal）— 身前撕开一道椭圆星门，钻进去，从另一侧被弹出来。
+
+- **动作**：`data-action='portal'`，1900ms。0–240ms 启门：双臂抬向门（左 -50° / 右 +50°），rig 前倾 `translateX(-2px)`，头 `-3°`，眼放 `scale(1.05,1.1)`。240–520ms 门开：双臂保持，rig 300ms 被光推开 `translateX(2px)` 再回 0，眼 `scale(1.1)`。520–700ms 蓄势：rig `scale(.94,1.04) translateY(2px)`，眼 `scaleY(.6)`，双臂略收。700–1000ms 被吸入：rig `translateX(-6px)` → `translateX(0) scale(.5,.7) rotate(-4deg)` → `scale(.14,.3) rotate(-8deg)`，900ms 起 `opacity→0`；双臂收到 0。1000–1140ms 隐没（opacity 0，星门闪亮）。1140–1360ms 弹出：`scale(.12,.16) translateY(-10px) opacity 0` → 1220ms `scale(1.08,.94) translateY(-8px) rotate(-3deg) opacity 1` → 1300ms `translateY(-2px) scale(.99,1.02) rotate(1.5deg)` → 1360ms 归 0；双臂甩开（左 +38° / 右 -38°）再收，眼放到 `scale(1.12)`。1360–1600ms 站稳、头 ±3° 小晃。1600–1900ms 门合拢，1700ms 眨一次眼。百分比：0 / 13 / 27 / 37 / 47 / 53 / 60 / 68 / 79 / 84 / 100。
+- **特效**：新 `<span class="astra-bot__portal">`：`left:50%; top:51%; width:64px; height:98px; transform:translate(-50%,-50%); z-index:1; transform-origin:50% 50%`。① `__portal-disc`（`inset:0; border-radius:50%`）：`conic-gradient(from 0deg at 50% 50%, #04121e 0deg, #0a3a52 55deg, #8cf1ff 120deg, #0a3a52 180deg, #04121e 240deg, #8cf1ff 310deg, #04121e 360deg)`，`mask: radial-gradient(ellipse at 50% 50%, transparent 0 30%, #000 55%, #000 82%, transparent 100%)`（只留中段亮环带），`astra-bot-portal-spin 1.3s linear both`（`rotate(0→300deg)`）。② `__portal-ring`（`inset:-3px`，1.5px 青边 + `box-shadow: 0 0 18px color-mix(… 30%), inset 0 0 10px …`）。③ 5 颗 2px 白点 `__portal-speck` 绕环分布，`opacity` 两跳闪烁。④ `__portal-flash`（`inset:0; border-radius:50%; background: radial-gradient(circle, rgba(210,250,255,.85), transparent 65%)`）在 1.02s 闪一下（`astra-bot-portal-flash 260ms ease-out 1.02s both`：`opacity 0→.9→0; scale(.6→1.3)`）。⑤ `__portal-shock`（74×108 环）在 1.24s 扩散：`scale(.5)→1.55`、`opacity .6→0`、400ms。外层 `astra-bot-portal 1.9s cubic-bezier(.22,.8,.25,1) both`：0% `opacity 0; scale(.5,.04)` → 9% `opacity 1; scale(.86,.9)` → 14% `scale(1.06,1.07)` → 19% `scale(1,1)` → 26–78% 保持 → 83% `scale(.9,.92)` → 90% `scale(.55,.06); opacity 0` → 100% 0。整机 keyframes `astra-bot-portal-rig` 同步穿门；颜色青色 + 少量 `#c9b8ff` 紫作内缘，不新增主色板。成本 **高**：`conic-gradient` 旋转 + 椭圆遮罩 + 环阴影 + 整机两段 `scale/opacity`，全压在 64×98px 的层里，只持续 1.9s。
+- **音频**：`action:portal`，约 1.95s。① 0.22s 开门：`tone({at:.22, freq:180→1100, dur:.55, type:'triangle', gain:.05, attack:.08, send:.45, pan:-.20})` + `tone({at:.22, freq:70→120, dur:.60, type:'sine', gain:.06, attack:.10, send:.2})` + `whisk(.22, .50, 300, 3000, .04, 1.3)`；0.35 / 0.42 / 0.49s 三声星尘铃：`tone({at:.35, freq:1318.5, dur:.20, type:'sine', gain:.020, send:.55, pan:-.18})`、`tone({at:.42, freq:1568, dur:.20, type:'sine', gain:.018, send:.55, pan:0})`、`tone({at:.49, freq:2093, dur:.20, type:'sine', gain:.016, send:.55, pan:.18})`。② 0.70s 吸入：`whisk(.70, .30, 2600, 400, .055, 1.0)` + `tone({at:.70, freq:900→160, dur:.30, type:'triangle', gain:.05, send:.3})`；0.96s `tone({at:.96, freq:130→60, dur:.12, type:'sine', gain:.07, send:.12})`「咚」。③ 1.16s 弹出：`tone({at:1.16, freq:160→780, dur:.22, type:'triangle', gain:.05, send:.35})` + `whisk(1.16, .22, 400, 2400, .035, 1.2)` + `bell(1.28, 1318.5, .40, .035)`（1.28s）。④ 1.64s 关门：`tone({at:1.64, freq:600→150, dur:.30, type:'sine', gain:.035, send:.4})` + `whisk(1.64, .30, 1800, 300, .02, 1.4)`。开门 / 吸入 / 弹出 / 关门分别对齐 220 / 700 / 1160 / 1640ms。
+- **触发 & 连招**：主用「镜像穿越」`['portal','mirror','wink','cheer']` 开场（钻门出来撞见镜中的自己）；自动随机低权重 + 连招秀。**不绑点击 / 状态切换**，且避免与 `warp` / `fly` 相邻同帧（两个整机位移叠加会花）。
+- **时长 & 性能**：1900ms，`['portal', 1900]`；一次性；成本 **高**。仅在 `data-action='portal'` 期间存在旋转层；无 rAF、无 blur / `backdrop-filter`；`prefers-reduced-motion` 下跳过（不要只留一帧半开的门）；calm 中不发起。若低端设备察觉掉帧，降级为只保留 `__portal-ring` + 整机缩放，去掉 conic 层。
+- **参考**：[liquid-displace（vawe，固定 commit）](https://raw.githubusercontent.com/vawe-hq/vawe/a55be5a7f37acd876649bf0cd4fb693203734193/site/public/moves/liquid-displace.md) — 借「边缘被扰动后稳定」的过场思路，但**不用 SVG 湍流置换**，改成受控的 conic 旋涡 + 椭圆遮罩（把成本压在 64×98px）；[MDN · Web Animations API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Animations_API) — 用来判断两段「入 / 出」可打断的时序用 CSS `[data-action]` 驱动即可，无需 JS 时间线。不复制其代码 / 滤镜参数。
+- **实现要点**：新类 `.astra-bot__portal`、`__portal-disc`、`__portal-ring`、`__portal-flash`、`__portal-shock`、`__portal-speck` ×5；新 keyframes `astra-bot-portal`、`-spin`、`-flash`、`-shock`、`-rig`、`-arm-left`、`-arm-right`、`-head`、`-eye`；`-portal-opacity` 可并入 rig keyframes。复用 `.astra-bot__rig / __arm--* / __eye / __head`。cue `action:portal`。
+
+### 14 · 镜像（mirror）— 左侧浮出一面窄镜，镜中另一个 Astra 同步抬手，隔玻璃对掌后消散。
+
+- **动作**：`data-action='mirror'`，1600ms。0–180ms 察觉：头左转 `rotate(-6deg)`，`.astra-bot__eyeball` `translateX(-3px)`，左臂起 `+22°`（向外）。180–420ms 镜现：左臂抬到 `+58°`；头保持 -5°；rig 向左轻倾 `translateX(-2px)`。420–700ms 对视：头 `-7°`，左臂 `+62°`，cheeks `.45`，瞳孔盯镜。700–860ms 眨眼默契：`.astra-bot__eye:nth-child(1)`（左眼，靠镜那侧）`scaleY(.18)` 一次（`astra-bot-mirror-eye 1600ms`，在 44–53%）——这是本套的细节，不是 `wink` 动作。860–1120ms 对掌：rig 左倾 `translateX(-3px)`，左臂推到 `+84°`（1020ms），头 `-8°`；镜中替身的右臂同步抬起。1120–1360ms 镜散：左臂落回 0（1330ms），头回 0（1380ms），rig 回 0。1360–1600ms settle，1450ms 眨眼。百分比：0 / 11 / 26 / 44 / 54 / 64 / 70 / 84 / 100。
+- **特效**：新 `<span class="astra-bot__mirror">` 放在机体**左侧**（`right:84%; top:12%; width:34px; height:74px; z-index:1; overflow:hidden; border-radius:9px; border:1px solid color-mix(in srgb, var(--astra-accent-bright) 55%, transparent); background: linear-gradient(155deg, rgba(180,245,255,.20) 0%, rgba(180,245,255,.05) 36%, rgba(180,245,255,.16) 55%, rgba(10,30,45,.20) 100%); box-shadow: 0 0 12px color-mix(… 18%), inset 0 0 8px rgba(180,245,255,.12)`），镜像出现/消失用 `astra-bot-mirror-in 1.6s cubic-bezier(.2,.8,.25,1) both`（`transform-origin: 50% 100%`）：0% `opacity 0; translateY(8px) scaleY(.25) scaleX(.7)` → 11% `opacity 1` → 16% `scaleY(1.06)` → 21% `scale(1)` → 70% 保持 → 82% `opacity 0; translateY(-2px) scaleX(.75)` → 100% 0。镜内是**单独绘制**的 `<svg class="astra-bot__twin" viewBox="0 0 60 96">`（8 个形状：头、visor、两眼、身体、一只右臂 `__twin-arm`、2 个高光点；不复用整机 SVG，也不用 `-webkit-box-reflect`）；`__twin-arm` 在 180–260ms 从 0 抬到 `-58deg`，1020ms 到 `-84deg`（与主机的左臂镜像同步）。镜面两条 `.astra-bot__mirror-glint`（10px 宽、160% 高、`linear-gradient(90deg, transparent, rgba(240,252,255,.8), transparent)`、`rotate(18deg)`）在 420ms 与 1020ms 各扫一遍（`translateX(-16px→52px)`、520ms）。1020ms 在镜右缘点一颗 8px `.astra-bot__mirror-spark` 四角星（`scale .4→1.2→0`，300ms）。成本 **中**：34×74px 的镜面 + 8 形状替身 + 2 条扫光，无 blur / 无整机复制。
+- **音频**：`action:mirror`，约 1.55s。① 0.18s 镜现：`ping(.18, 1760, .35, .03)` + `whisk(.18, .25, 1800, 4200, .018, 2.0)`（玻璃「shing」）。② 0.20s 主机抬手：`say(.20, 587.33, 659.25, .10, {gain:.04, pan:.12, send:.4})`；0.32s 替身应答（镜像声像 + 同音）：`say(.32, 659.25, 659.25, .12, {gain:.030, pan:-.38, send:.5})`。③ 1.02s 对掌：`tone({at:1.02, freq:300→900, dur:.16, type:'triangle', gain:.05, pan:-.25, send:.3})` + `bell(1.04, 1568, .35, .032)`（1.04s）+ `noise(1.04, .04, from:4500, to:2500, gain:.028, q:2.4)`。④ 1.24–1.6s 消散：`tone({at:1.24, freq:880→440, dur:.30, type:'sine', gain:.028, send:.55, pan:-.2})`；1.30 / 1.40s `ping(1.30, 2093, .18, .014)`、`ping(1.40, 1568, .18, .012)`。左右声像：主机偏 +0.12，镜中替身 -0.38，回音自然分居两侧。
+- **触发 & 连招**：主用「镜像穿越」`['portal','mirror','wink','cheer']` 第 2 拍（刚从门里出来就撞见镜中的自己）；自动随机 + 连招秀。不绑点击 / 状态切换；**不要与 `flip` / `clone` 相邻**（跳转镜像 / 残影会和镜面双人抢戏）。
+- **时长 & 性能**：1600ms，`['mirror', 1600]`；一次性；成本 **中**。无 rAF；`prefers-reduced-motion` 下不触发；calm 中不发起。镜面放左侧是因为机体贴右（`right:10px`），避免超出视口；镜内替身不复制整机、不克隆节点。
+- **参考**：[subhadeeproy3902/lenticular](https://github.com/subhadeeproy3902/lenticular) — 借「A/B 双画面并置、视觉翻转」的镜像思路（我们做成左右两块独立画面，不用竖条透镜 mask）；[PannerNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/PannerNode) — 借左右声像把「替身」放到另一侧（用 `pan` 实现）。不复制其样式 / 组件。
+- **实现要点**：新类 `.astra-bot__mirror`、`__twin`（内含 `__twin-arm` 等 8 形状）、`__mirror-glint` ×2、`__mirror-spark`；新 keyframes `astra-bot-mirror-in`、`-twin-arm`、`-glint`、`-spark`、`-rig`、`-head`、`-eyes`、`-arm-left`、`-eye`。复用 `.astra-bot__eye:nth-child(1)`、`__eyeball`、`__cheeks`、`__arm--left`。cue `action:mirror`。
+
+### 15 · 数字雨（rain）— 头顶下起 0-9A-F 的小雨，它仰头伸手去接，被淋得甩头。
+
+- **动作**：`data-action='rain'`，2400ms。0–250ms 抬头：头 `rotate(-5deg) translateY(-1px)`，瞳孔 `translateY(-2.5px)`，rig `-2px`，antenna `-4°`。250–900ms 张手接雨：双臂上举外张（左 +72° / 右 -72°，右臂晚 40ms），头在 -4°→+2° 间慢摆，眼 `scale(1.08)`，rig `-3px`，cheeks `.4`。900–1500ms 接住：rig 在 950 / 1120 / 1280 / 1430ms 做 `-3→0→-2→0px` 的小起伏，1000 / 1300ms 各眨一次眼，头 -5°→-2°。1500–1900ms 甩水：头在 1560 / 1640 / 1720ms 做 -5° / +5° / -3° 甩动，rig 左右 1px 抖三下；双臂 1700–1900ms 落回 0。1900–2400ms settle：2000ms 眨眼，rig 回 0 后恢复浮动。百分比：0 / 10 / 38 / 63 / 79 / 100。
+- **特效**：新 `<canvas class="astra-bot__rain">`：CSS 200×140px，`left:50%; bottom:46%; transform:translateX(-50%); z-index:-1; pointer-events:none`（在机体后，字符不糊脸）；缓冲按 `min(2, devicePixelRatio)` 设 400×280。`action==='rain'` 的 effect 启一次 rAF：**13 列**、列宽 13px（居中 169px）、字符集 `0123456789ABCDEF` + `·`，每列 7–11 个尾字符；列起始时间 250–650ms 随机，下落速度 90–170px/s，头字 `#e8feff`（α .95，位于最前），尾字按 `α = .72 × (1 − k/trail)^1.4` 递减；颜色从 `.astra-bot` 的 `getComputedStyle('--astra-accent-bright')` 读一次，第 3 / 10 列改琥珀 `#ffb36f`。每帧 `clearRect` 后重画当前所有列（**不依赖页面底色**），`requestAnimationFrame` 内以 33ms 节流到约 30fps（13 列 × ~10 字 ≈ 130 次 `fillText`/帧，`font: 10px/12px ui-monospace, Menlo, monospace`，**不用 `shadowBlur`**）；到 2000ms 或 `document.hidden` 即停 rAF 并清空；组件卸载 / 动作中断也要清理。4 颗 `.astra-bot__rain-splash`（4–6px 四角星，`--dx` ±8px、`--dy` -8…-14px）在 1.08 / 1.22 / 1.38 / 1.54s 于头顶随机位置（left 36–64%、top 20–38%）`scale .4→1.1; opacity 0→.9→0`，380ms。另复用 `.astra-bot__sparkles path`：作用域里 `opacity:1; animation-duration:1.2s`（同 `stargaze` 做法）让两颗星芒承接雨光。成本 **中**：200×140 canvas 约 1.9s、30fps + 4 颗星。
+- **音频**：`action:rain`，约 2.1s。① 0.10–1.95s 雨幕：`noise({at:.10, dur:1.85, from:3600, to:2200, gain:.028, q:.7, attack:.35, send:.1})` + `noise({at:.30, dur:1.55, from:5200, to:3000, gain:.014, q:.9, attack:.3, send:.1})`；0.20s 压一条 `tone({at:.20, freq:110, dur:1.60, type:'sine', gain:.016, attack:.40, send:.2})` 作地面湿气。② 环境雨点（`tone({at, freq, dur:.16, type:'sine', gain:.024–.030, attack:.005, send:.55, pan})`）：0.32s 1568 / pan -0.30；0.48s 2093 / +0.22；0.66s 1760 / -0.18；0.84s 2349 / +0.30；1.00s 1976 / -0.24；1.72s 1568 / +0.05。③ 四颗与 splash 对齐的「大滴」（1.08 / 1.22 / 1.38 / 1.54s）：2637 / pan +0.10、1760 / +0.26、2093 / -0.20、2349 / +0.18，`gain .032`、`dur .18`、`send .6`。所有雨点均为短正弦滴答，不叠 bell；总尾音约 2.1s。
+- **触发 & 连招**：主用「雨夜观星」`['rain','stargaze','bubble','sleepy']` 开场；自动随机 + 连招秀。**不绑状态切换**（`working` 已有常驻 `scan` 与气泡状态）；不绑点击。
+- **时长 & 性能**：2400ms，`['rain', 2400]`；一次性；成本 **中**。canvas 在 2000ms 停 rAF 并清空；`prefers-reduced-motion` 不启 canvas（4 颗星也不显示）；`document.hidden` 取消本轮；卸载 / 动作中断都 `cancelAnimationFrame` + `clearRect`；不新增全屏 canvas。
+- **参考**：[caption-matrix-decode（hyperframes 组件文档）](https://github.com/heygen-com/hyperframes/blob/main/docs/catalog/components/caption-matrix-decode.mdx) — 借「0-9A-F 字符的随机矩阵」语汇；[MDN · Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API) — 借 2D canvas 的 `clearRect / fillText` 与小尺寸 DPR 缩放做法。只做 13 列、200×140 的窄雨幕，**不做经典全屏 Matrix 雨**、不引第三方动画库。
+- **实现要点**：新 `<canvas class="astra-bot__rain">` + `.astra-bot__rain-splash` ×4；新 keyframes `astra-bot-rain-rig`、`-head`、`-eyes`、`-arms`、`-splash`、`-sparkles`；rAF 写在 `action === 'rain'` 的 effect（含 cleanup）。复用 `.astra-bot__sparkles path / __cheeks / __eyeball`。cue `action:rain`。
 
 ---
 
-## 已实现（不再作为新候选）
+## 建议新增连招（追加到 `BOT_COMBOS`）
 
-以下为当前 `client.js` / README 已具备的能力，列此备查并避免重复设计；参考仅用于说明来源与边界。
+| 连招 | 序列 | 动作和 | 说明 |
+| --- | --- | --- | --- |
+| 护盾反击 | `['shield','zap','clone','confetti']` | 6300ms | 01–04 一套完整叙事：架盾 → 反击 → 留残影 → 放彩纸；连招秀招牌 |
+| 数据补给 | `['download','magnet','bounce','cheer']` | 5600ms | 05 → 07：收数据 → 吸星屑 → 轻跳 → 欢呼 |
+| 回声定位 | `['radar','echo','glance','curious']` | 6100ms | 06 → 11：扫到目标 → 喊一声听回音 → 张望 |
+| 舞台谢幕 | `['spotlight','wave','dance','cheer']` | 6150ms | 08 在第 2 位（showcase 首位不播 cue），随后挥手、蹦迪、欢呼 |
+| 喷嚏小剧场 | `['curious','sneeze','shield','sleepy']` | 7200ms | 好奇凑近 → 打喷嚏 → 吓出护盾 → 犯困 |
+| 过载四连 | `['dance','overheat','glitch','sleepy']` | 7700ms | 蹦迪 → 过热 → 短路 → 瘫睡 |
+| 镜像穿越 | `['portal','mirror','wink','cheer']` | 5800ms | 13 → 14：穿门 → 撞见镜中自己 → 眨眼 → 欢呼 |
+| 雨夜观星 | `['rain','stargaze','bubble','sleepy']` | 8900ms | 15 开场；接观星、吹泡、入睡，适合连招秀压轴 |
+| 泡泡恶作剧 | `['bubble','giggle','peek','wink']` | 5350ms | 09 开场；吹泡 → 笑 → 探头 → 眨眼 |
+| 吸星大法 | `['magnet','stargaze','love','cheer']` | 6500ms | 07 开场；吸星 → 仰望 → 爱心 → 欢呼 |
 
-| 已实现 | 形态 | 备注 |
+> 连招实际间隔沿用现有调度：自动随机每一拍 +90ms，连招秀 +80ms；动作和之外再加约 240–270ms。建议新增 10 套中至少 `护盾反击 / 回声定位 / 镜像穿越` 进随机池（权重 1），其余按连招秀轮换；`BOT_COMBOS` 由 12 套变 22 套后，旧连招被抽中的频率会被摊薄，可按 `showcase 用全部、随机池用子集` 处理。
+
+## 成本与时长统计（01–15）
+
+| 成本 | 套数 | 编号 |
 | --- | --- | --- |
-| 信号故障 glitch | SVG 切片 + 青 / 琥珀色散 + 抖动 | 已有 1.1s 动作 |
-| 星环涟漪 ripple | 三圈错峰扩散的轨道环 | 已有 1.6s 动作 |
-| 点击星尘 | 每次单击机器人炸开 10 颗星形粒子，约 0.9s 消散 | 与 E05 / E06 的「径向爆发」区分：不要叠加成噪音 |
-| CRT 唤醒抖闪（CRT wake） | 从闲置中唤醒时约 0.5s 亮度闪烁 + 上扫荧光带 | 可参考 E09 做替代，但二者不要同帧叠用 |
-| 情绪粒子 emote | `love` 飘爱心、`cheer` / `stargaze` 飘星星、`giggle` 飘音符、`sleepy` 飘 z 字（约 2.2s），`done` 飘星芒，约 1.6s | 与 E05 互补（飘浮 vs 爆发） |
-| 天线信号弧 | `scan` / `telescope` 时用 `stroke-dashoffset` 画出三圈信号弧 | 与 E07 的扫描 / 回波有关联，落地前先评估差异化 |
-| sleepy | 2.6s 睡眼 / 呵欠动作 | A01 的「深度睡眠 / 惊喜唤醒」可在此基础上加深 |
-| holo | 1.5s 全息闪烁动作 | E08 是气泡视觉升级，不是重复 |
-| 唤醒音效 wake | 首次手势解锁、点击 / 收起双音、静音 / 恢复、连招秀开场四音 / 收尾三音、跃迁呼啸 + 三声星尘铃、等待两声、完成四音和弦 | 另有 25 个动作专属啾鸣；全为 Web Audio 实时合成，无音频文件 / 网络请求 |
+| 低 | **8** | 01 shield、02 zap、03 clone、05 download、07 magnet、09 bubble、10 sneeze、11 echo |
+| 中 | **6** | 04 confetti、06 radar、08 spotlight、12 overheat、14 mirror、15 rain |
+| 高 | **1** | 13 portal |
+| 合计 | **15** | — |
 
-> 另：眼睛跟随指针、随机游弋、双击连招秀、12 套连招、`uiSession.sessionStatus` 四态气泡、闲置 6s 歇息与任意输入唤醒、`prefers-reduced-motion` 降级等均为现有基线，新条目应复用而非重写。
+- 时长：`shield 1700 / zap 1100 / clone 1600 / confetti 1900 / download 1800 / radar 1800 / magnet 1400 / spotlight 1800 / bubble 1700 / sneeze 1400 / echo 1500 / overheat 2200 / portal 1900 / mirror 1600 / rain 2400` ms。最短 1100（zap），最长 2400（rain），平均 1720ms，与现有 25 动作 1000–2600ms 的区间一致。
+- 含 canvas rAF 的只有 04（1.5s、56 片）与 15（1.9s、13 列）；其余 13 套全部纯 CSS/SVG。带持续旋转层的只有 06（1.05s conic）与 13（1.3s conic）；带 `mask` 的只有 08（静态光锥）与 13（椭圆遮罩）。
+- 一次性动作的额外节点数：01 约 10、02 约 11、03 5（含 3 个迷你 SVG）、04 1 canvas + 6、05 约 10、06 约 6、07 约 17、08 约 10、09 约 10、10 约 15、11 约 6、12 约 16、13 约 10、14 约 12、15 1 canvas + 4。全部在 `.astra-bot` 根内，随动作结束隐藏/清空。
 
----
+## 与既有 25 动作 / 已有效果的区分自检
 
-## 最值得下一轮加入的 5 个
-
-1. **A01 · react-live-avatar 的自主情绪引擎 + 自停 rAF 指针跟随**
-   - 理由：和现有「随机连招 + 闲置歇息 + 任意输入唤醒」天然咬合；把「随机播放动作」变成有情绪弧线的角色。增量成本低（一张权重表 + 45s 深睡 + `surprised` 唤醒 + CSS 变量瞳孔），并顺手把常驻 rAF 改成「静止即停」，性能不升反降。**这是个性收益 / 成本比最高的一项。**
-
-2. **E03 · Magic UI Border Beam 边框光束**
-   - 理由：全站最容易感知的「运行中 / 聚焦」信号，纯 CSS 一小段即可；只在 `:focus-visible` 与「流式输出 / 连招秀」时触发，和 idle 节能规则完全兼容；能给输入框和气泡带来「活着的指挥舱」感，且能直接用现有青色 / 香槟金主题 token 着色。
-
-3. **E01 · caption-matrix-decode 状态文案解码**
-   - 理由：状态气泡文案切换频繁，是最小成本的角色个性展示；只改 `textContent`，300–500ms 结束即停，不增加常驻负担。四个现有状态文案（随时待命 / 开心运行中 / 等你发号施令 / 搞定啦）是天然触发点；与 E02 共用同一个 text-scramble 工具。
-
-4. **S01 · microquack 式程序化 droid voice**
-   - 理由：现有 25 音全是啾鸣，缺一个「Astra 在说话」的声音记忆点。在现有 `createAstraSound()` 上加 2–3 个共振峰音节（上线 / 完成 / 哈欠）即可，无音频文件、无网络；成本中，但是音频线最高杠杆，且与现有 limiter / 回声 / 静音规则天然兼容。
-
-5. **A07（+ S07）· 简化 viseme 口型 + 共振峰短音节**
-   - 理由：让「声音」和「角色」真正对上：3–4 个嘴型 + 2–3 个元音即可，无需 TTS / 音素库；配合每次唤醒 / 完成的短语音，观感提升大于再做几个新动作。可分两步：先做纯视觉口型（低风险），再按需接 S07 共振峰（中风险）。
-
-> 备选（第 6）：**E07 Sonar Echo** —— 如果 `scan` / `telescope` 要升级成「扫描」语义，声呐环 + ping 音是一组很搭的视听双人组；但与已实现 ripple 有相似风险，落地前需明确差异化。
-
----
-
-## 统计
-
-| 类型 | 编号范围 | 数量 |
+| 本套 | 最容易撞的既有项 | 一句话差异（不是换名） |
 | --- | --- | --- |
-| 角色动作 | A01–A09 | 9 |
-| 视觉特效 | E01–E11 | 11 |
-| 音频 / 语音 | S01–S10 | 10 |
-| **新候选合计** | | **30** |
+| 01 shield | `power` / `holo` | power 是蓄能；holo 是全息抖闪；shield 是**六边外盾 + 受击反馈**，有撞盾瞬间 |
+| 02 zap | `glitch` | glitch 是整机切片 / 色散；zap 是**从天线劈出去的折线电弧 + 后坐力**，无切片 |
+| 03 clone | `flip` / `spin` | flip 整机翻面、spin 旋转；clone 是横向闪避 + **三具滞后残影逐个回收** |
+| 04 confetti | `cheer` / 点击星尘 / emote | cheer 是跳起欢呼；点击是 10 颗星；confetti 是**canvas 重力彩纸 + 仰头追看**，只在庆典时刻 |
+| 05 download | `scan` | scan 是视窗扫描条；download 是**数据位下落 + 胸口进度环 + 吞咽 + 100% 读数** |
+| 06 radar | `scan` / `ripple` / `telescope` | ripple 是以机体为圆心的三圈扩散环；scan/telescope 是天线信号弧；radar 是**旋转扇形扫掠 + 按角度点亮的 blip + 锁定框** |
+| 07 magnet | 点击星尘 | 点击是向外炸星；magnet 是**向心吸附 8 颗星屑/螺母 + 胸口磁极 + 反向弹开** |
+| 08 spotlight | `power` / `holo` | 没有光束动作：聚光是**头顶光锥 + 地面光斑 + 粉尘 + 鞠躬** |
+| 09 bubble | `ripple` / `sleepy` 的 z | ripple 是平面圆环；bubble 是**吹出的立体透明泡泡（带高光/破裂）**，与 z 字无关 |
+| 10 sneeze | `giggle` / `sleepy` | 不是笑也不是困：是**长憋气 + 两次 hitch + 爆发后坐 + 水滴气浪** |
+| 11 echo | `ripple` / `radar` | ripple 是环、radar 是扫掠；echo 是**单向竖弧 + 撞墙折返 + 逐级衰减的左右声像** |
+| 12 overheat | `power` / `glitch` | 变色成暖橙 + 蒸汽 + 92°C 警告 + 掉帧重启；无切片、不是蓄能 |
+| 13 portal | `warp` / `fly` | warp 是横向位移 + 残影；fly 是起飞；portal 是**椭圆星门内旋涡 + 吸入/弹出两段 scale** |
+| 14 mirror | `flip` / `clone` | flip 是整机 scaleX 翻面；clone 是残影；mirror 是**旁边一面独立玻璃 + 8 形状替身同步抬手 + 对掌** |
+| 15 rain | `glitch` / `scan` | 无切片也无扫描条：是**机体外的 13 列 0-9A-F 小 canvas 雨 + 接雨/甩头** |
 
-性能成本分布（按每条标注的「性能成本」档位）：**低 21 / 中 8 / 高 1**（高为 E09，需限时 600ms 并降级）。另有已实现记录 9 项，不计入新候选。
+> 已实现且不重复：点击星尘（10 颗星）、CRT wake、天线信号弧、emotion emote、三圈 ripple、glitch 切片、holo 扫描、25 动作。本篇没有对它们做「换名 / 换色」再提交。
+
+## 参考链接核验
+
+- 检索 / 核验日期：2026-12-17。本篇引用的外链均来自 [references.md](./references.md) 的已核验清单或 MDN 官方文档，并用 HTTP GET 逐条复核（首次全部 200；css-tricks.com 后段一次重试超时、再次重试 200，属站点限流）：`github.com`（picsart、heygen-com、ai-workspace-lab、chr15m、dylantarre、catdad、killedbyapixel、Tonejs、subhadeeproy3902）、`css-tricks.com`、`chatbotkit.com`、`ui.aceternity.com`、`osolmaz.github.io`、`raw.githubusercontent.com`、`developer.mozilla.org`（stroke-dasharray、conic-gradient、Web Animations API、Canvas API、PannerNode、DelayNode）。
+- `magicui.design` 与 CodePen 在本机 curl 下超时 / 403（反爬），故**未引用** Border Beam 与两个 CodePen；需要视觉参考时以本文写法为准。若日后引用，先重新核验可访问性。
+- 所有链接仅作机制参考；落地代码、SVG 造型、keyframes、音频参数均为原创，不复制第三方源代码、图片、字体、音频或角色造型。
 
 ---
 
-## 检索与验证说明
+## 实现前先读：成本口径与共用约定
 
-- 检索方式：`web_search`，主题覆盖「HUD / 机器人吉祥物 / SVG 与关节动画 / 表情与口型 / 文本解码 / 边框光束 / 透镜切片 / 粒子 / 声呐 / 全息 / SVG 滤镜 / Web Audio 合成 / 语音合成 / 空间音频 / 数据声化」。
-- 验证日期：2026-12-17。逐条用 HTTP 请求检查：大多数链接返回 200；CodePen、npm 对脚本访问返回 403（反爬），但浏览器可正常访问；`CSS-Tricks` 的旧版视频页已 404，A06 改用其**官方 CodePen demo**；E05 使用 CSS-Tricks 的同名文章；E08 / E09 使用**固定 commit / raw 链接**避免主分支变动导致 404；E07 的 Sonar Echo 指向公开的 blueprint 源码页。
-- 链接为外部第三方内容，仅作参考；若发现失效，可在 `docs/inspiration.md` 内替换为同主题来源。**不复制**任何第三方代码、素材或角色造型；若需直接复用，先核对对应许可证与署名。
+**成本口径**（只算本套新增的开销）：**低** = ≤6 个叠加节点或 1 个轻量 SVG，只动 `transform` / `opacity` / `stroke-dashoffset`，无 `filter`、无 blend；**中** = 7–20 个节点或 1 个中等 SVG，或 ≤6 节点但含小面积 `mix-blend-mode` / `conic-gradient` / `mask`；**高** = 大面积 `filter` / canvas / rAF（本批 0 套：极光 blur 色团、影子 drop-shadow 剪影、雪花 canvas 三种做法都被主动否掉，换成描边渐变带、独立剪影 SVG、12 个静态 span）。
+
+1. **接线**：每套只做四件事：① `BOT_ACTIONS` 追加 `[slug, ms]`（`BOT_ACTION_TIMES` 自动派生）；② `CUES['action:<slug>']` 加一个函数；③ 加 CSS 选择器 `.astra-bot[data-action='<slug>'] ...` 与新 keyframes；④ `BOT_COMBOS` 追加/插入推荐 combo。不改 `setAction` 调度、不加事件监听、不覆盖单击（开气泡 + 10 颗星尘 + 卡片 hop）与双击（连招秀开关）。
+2. **动作分层**：`.astra-bot` root 只给整套位移（本批仅 `comet`、`tornado` 用 root；其余横移都叠在 rig 的 `translateX` 上）；`.astra-bot__rig` 给重心 / 压缩 / 旋转；`.astra-bot__head` 给点头 / 摇头；`antenna`、`arm--left/right`、`eyeball`、`eye`、`mouth`、`chest-core` 各自一条动画。`transform-box` 沿用现有 `fill-box` / `view-box`；`rig` 的 `transform-origin` 可在单个 action 内临时覆写（如 `jelly` 用 `50% 96%`），`data-action` 复位后自动回到常驻 `astra-bot-float`。
+3. **特效 DOM**：15 套全部用「静态 overlay + CSS 动画」，不新增 `setTimeout` / `rAF` / JS 粒子生成器，也不改 `spawnBurst()` / `spawnEmote()`。overlay 必须**默认 `opacity:0`**（不是靠动画结束才隐藏）、`pointer-events:none`、`aria-hidden="true"`，只在 `[data-action='<slug>']` 下有动画；`data-action` 在 `BOT_ACTION_TIMES[slug]` 到期时被设回 `none` 即清理。放按钮之前（背景：aurora / helix / bloom / shadow）或之后给 z-index（前景：snow / steam / siren），都不拦鼠标。
+4. **时长**：CSS 动画 `... both`，总长 = 该套 `BOT_ACTIONS` 的 ms；每套在 duration 前留 50–150ms 完成淡出。不新增计时器，所以不需要单独的清理函数。
+5. **音频**：每个 cue 只写一个 `CUES['action:<slug>']` 函数，所有层用 `at` 偏移排程；**不要**逐音调用 `play()`（`play()` 对同名 cue 有 60ms 节流，会丢音）。helper 的实际起音 = 触发 + **40ms** + `at`；下文「对齐」都按这个换算。`play(name, scale)` 把 0.55（随机连招）/ 0.9（连招秀）/ 1（直接）自动乘进 `voiceScale`，文中 `gain` 是缩放前的值；静音、首次手势解锁、限压、回声沿用现有实现。
+6. **降级**：现有 `@media (prefers-reduced-motion: reduce)` 会把 `.astra-bot *` 的 animation / transition 全部关掉，动作循环也不启动；所以 overlay 必须初始即隐藏、不靠动画藏，信息不能只靠动画出现。`data-calm='true'` 让所有后代 `animation-play-state: paused`；本批全 CSS 动画，因此自动暂停，无需额外 JS 判断。音频照现状保留（静音是独立开关）。
+7. **命名 / 不打架**：CSS 类 `.astra-bot__<slug>-*`、keyframes `astra-bot-<slug>-*`、cue `action:<slug>`。**唯一例外**：28 `steam` 的 CSS 前缀用 `vapor-`（`.astra-bot__vapor*` / `astra-bot-vapor-*`），因为上半部 12 `overheat` 已把 `.astra-bot__steam` 用作小烟团类名；`data-action`、`BOT_ACTIONS` 与 cue 仍是 `steam` / `action:steam`。不改也不复用 `.astra-bot__ripple` / `.astra-bot__ring`（ripple 动作）、`.astra-bot__holo`、`.astra-bot__signal-arc`（scan / telescope）、`.astra-bot__spark`（点击星尘）、`.astra-bot__emote-item`（情绪粒子）的既有效果；可复用造型部件（`.astra-bot__chest-core`、`.astra-bot__antenna`、`.astra-bot__eye-arcs`、`.astra-bot__arm` 等），但新动画只写在自己的 `[data-action='<slug>']` 下，不能全局覆写 `.astra-bot__rig { animation: ... }`。
+8. **触发位置**：当前 effect 在 `state === 'waiting' || 'done'` 时强制 `setAction('none')`，只有 idle / working 会跑随机连招；`working` 时仍循环动作但**不播放** `action:*` 音效（正好给 heartbeat / helix / typewriter 做无声伴跑）。除标注外，本批不绑 `uiSession` 状态；要新增「状态边沿触发」的（wifi）需另加一次性入口，不能动现有调度。
+
+---
+
+## 方案
+
+### 16 · 心跳脉冲（heartbeat）— 胸口两拍「lub-dub」牵出一段心电描线，整机随余震轻晃
+
+- **动作**：`data-action='heartbeat'`，1600ms。0–110ms 吸气预备（rig `translateY(1px) scale(1.012,.988)`）；第一拍 110–210ms、峰值 160ms（`scale(1.05,.95) translateY(-1.5px)`），第二拍 300–460ms、峰值 390ms（`scale(1.03,.975) translateY(-.8px)`）；460–820ms 阻尼衰减（500ms `1.012/.992`、590ms `1.004`、680ms `1.0`）；820–1100ms 让天线迟到地摆一下（`-4°@840 → +3°@940 → -1.5°@1040 → 0@1100`，origin `55px 21px`）；1100–1600ms 回落，1150–1260ms 慢眨眼。头 `rotate -1.2°→+0.9°→0`（滞后 40ms）；双臂 120ms 内收（左 −4° / 右 +4°）、460ms 回 0；`.astra-bot__eye` 150–260ms 放大 1.06 再回落；`.astra-bot__chest-core` 160ms 放大 1.45、250ms 缩到 .92、390ms 放大 1.22、560ms 回 1；`.astra-bot__antenna-diamond` 160/390ms 各闪一次。本条把 rig 的 `transform-origin` 覆写为 `50% 96%`，压胸不抬脚。
+- **特效**（成本 低）：新增静态 `<span class="astra-bot__pulse-ecg" aria-hidden="true">`，内嵌 `<svg viewBox="0 0 120 32">` 一条横穿胸口高度（y≈24）的 ECG 折线：`M2 22 H46 l3 -2 l3 6 l4 -18 l4 20 l4 -7 l8 1 H118`；`fill:none`、`stroke:var(--astra-bot-state)`、`stroke-width:1.2`、`stroke-linecap:round`、`pathLength="1"`、`stroke-dasharray:1`。120–640ms 把 `stroke-dashoffset` 1→0（520ms，ease-out），QRS 尖峰约 350ms 扫过胸口，压住第二拍 390ms；640–900ms 保持 opacity .9，900–1100ms 淡到 0。另用 `.astra-bot__antenna-diamond` 在 160/390ms 两次 opacity 1（其余 .56）当「脉搏到达天线」的远端读数。无 filter / blur、无 JS；`.astra-bot__ripple` 三圈与 `.astra-bot__heart-eyes` 均不动。清理靠 `data-action` 复位。
+- **音频**：`CUES['action:heartbeat']`。第一 / 第二下低频 sine thump：`tone({at:.12, freq:82, to:52, dur:.18, type:'sine', gain:.13, attack:.008, send:.08})`、`tone({at:.35, freq:66, to:46, dur:.20, gain:.10, attack:.01, send:.08})`；每下叠 25ms 阀门细响 `noise({at:.11 / .34, dur:.025, from:1900, to:1200, gain:.016, q:1.8, send:.05})`（两次）；衰减尾巴两枚轻钟：`ping(.55, 1046.5, .5, .018, .5)`、`ping(.66, 1568, .45, .014, .55)`；极轻吐气 `whisk(.58, .6, 300, 640, .010, .9)`。主音效约 1.1s，回声尾约 1.35s。**对齐**：两下 thump 实际起音 160 / 390ms 正是 rig 两次压缩峰值；两枚 ping 的实际 590 / 700ms 落在 ECG 描完与天线回摆上；gain 再由现有 `play()` 的 0.55 / 0.9 缩放。
+- **触发 & 连招**：自动随机 ✓（把 `'heartbeat'` 放进 1–2 条 combo）；连招秀 ✓（做慢下来的过场）；点击 ✗（保留气泡开合 + 星尘 + 卡片 hop）；状态 `working` 天然适配——现有 effect 在 working 时仍循环动作但跳过 `action:*` 音效，等于免费的「静音心跳」底拍，不额外加事件。建议 combo：`['curious','heartbeat','glance','wink']`；也可把 `heartbeat` 插在 `love` 后当余韵。不要放在 `dance` / `flip` 这类 1.1s 高能动作中间，会切断节奏。
+- **时长 & 性能**：**1600ms**，与 `BOT_ACTIONS` 增 `['heartbeat', 1600]` 对应；成本 **低**；一次性。叠加量：1 个 `<span>` + 1 条 SVG path + 纯 CSS 变换；无 JS 定时器、无 blur / canvas。reduced-motion 下全局 `animation:none`，overlay 初始 opacity 0 即不可见、动作循环也不启动；`data-calm='true'` 时随 `animation-play-state: paused` 暂停。
+- **参考**：[Heart Beat · CodePen](https://codepen.io/pyrografix/pen/PGNvQY) —— 借它用 SVG 心电折线描线配合两拍心跳的做法；不抄它的大心形造型、霓虹粉配色与页面布局。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借「短促点击用指数衰减、低频 thump 用 sine」的包络分级；频率 / 增益全部按本套重写。
+- **实现要点**：新增 `.astra-bot__pulse-ecg`（`<span>` + 内嵌 `<svg>`）、`.astra-bot__pulse-line`；keyframes `astra-bot-heartbeat-rig / -head / -arm-l / -arm-r / -eye / -core / -antenna / -ecg / -diamond`。在 `.astra-bot[data-action='heartbeat']` 下覆写 rig 的 `transform-origin: 50% 96%`，以及 `.astra-bot__rig`、`.astra-bot__head`、`.astra-bot__eye`、`.astra-bot__chest-core`、`.astra-bot__antenna`、`.astra-bot__antenna-diamond` 的常驻 animation；`data-action` 复位后自动回 `astra-bot-float` / blink。用 `pathLength="1"` 省掉 `getTotalLength`；overlay `pointer-events:none`。`'action:heartbeat'` 加入 `CUES`，`BOT_ACTIONS` 加项，`BOT_COMBOS` 加 1 条；不改 `spawnBurst` / `spawnEmote`。
+
+### 17 · 龙卷风（tornado）— 一阵收窄的小旋风把机器人卷离地面、来回甩荡，再「噗」地放回原位
+
+- **动作**：`data-action='tornado'`，1900ms。起风 0–160ms：rig `translateY(3px) scale(.985,.955)`、双臂内收（左 −4° / 右 +4°）、眼 `scaleY(.8)`、头 `-2°`。被卷起 160–1120ms：root `translateX` 走 `-4px@300 → +5px@560 → -3px@800 → +2px@1010 → 0@1140`；rig 同时 `translateY(-10px)@380 → -12px@620 → -9px@900`，并 rotate `-11°@300 → +12°@560 → -8°@800 → +5°@1000 → 0@1130`（像漏斗里被甩，不是 360° 整圈）；头反向 45% 抵消（`+5°@340 → -5.5°@600 → +4°@840 → 0@1140`），保持脸朝屏幕；双臂 300ms 甩开（左 +62° / 右 −62°）并 `translateY(-3px)`，600ms 收至（左 +48° / 右 −48°），820ms 再甩到（左 +58° / 右 −58°），1050ms 回 0；天线 `-22°@300 → +18°@520 → -14°@740 → +7°@940 → 0@1140`；`.astra-bot__eyeball` 在 560–1100ms 以 4px 半径顺时针滚两圈。落地 1120–1340ms：root x 归 0；rig `translateY(3px) scale(.95,1.03)@1220 → translateY(0) scale(1.02,.97)@1300 → 1@1400`；双臂过冲（左 +10° / 右 −10°）后 1430ms 回 0。1340–1900ms：天线 `-6°@1400 → +3°@1500 → 0@1650`；1660–1760ms 眨眼。
+- **特效**（成本 中）：静态 overlay `.astra-bot__vortex`（绝对定位、`pointer-events:none`、默认 opacity 0），4 层 `vortex-ring`（外层 span 负责 `translateY` + `scaleY(.32)` 压成椭圆；内层 `vortex-arc` 负责旋转和收窄）。4 层直径 78 / 62 / 46 / 30px，`border:1.6px solid transparent; border-radius:50%`，只亮 top / right 两段弧；从 140ms 起每层延迟 80ms 启动，760ms 内 `rotate(0→360°)` linear，同时外层 `translateY(8px→-18px)`、内层 `scale(.86→.60)`，opacity `0→.85→0`（1000ms）。7 粒 `vortex-debris`（2–4px 方点，5 青 2 琥珀）从底圈按 -70°…+70° 向斜上方喷出 28–52px、`rotate(160–300°)`、700–900ms、delay 160–420ms。3 粒 `vortex-dust`（1–2px）在落地帧 1220ms 从脚下向左右 14px 散开、380ms 淡出。全部 1600ms 前结束；无 JS 粒子生成器、无 filter / blur。不得使用 `.astra-bot__ring`（ripple 三圈）或 `.astra-bot__orbit`。
+- **音频**：`CUES['action:tornado']`。风：`whisk(0, .95, 240, 1500, .055, .85)`，随后 `whisk(.44, .72, 1400, 300, .05, 1.1)` 反向收束；低频底座 `tone({at:0, freq:72, to:88, dur:1.05, type:'triangle', gain:.04, attack:.12, send:.15})`；被风撕开的两段滑音 `say(.12, 300, 780, .34, {gain:.045, pan:-.28})`、`say(.44, 760, 320, .36, {gain:.045, pan:.28})`，第三小段 `say(.74, 280, 620, .28, {gain:.035, pan:-.2})`；落地 thump `tone({at:1.17, freq:110, to:48, dur:.2, type:'sine', gain:.1, send:.08})` 叠 `noise({at:1.17, dur:.12, from:900, to:240, gain:.03, q:.9})`；落定 `ping(1.40, 1175, .28, .018, .45)`。主音效 1.7s 收束，回声尾约 1.9s。**对齐**：`whisk` 实际 40ms 起与 140ms 首层弧同拍；两段 pan 滑音 160–520ms / 480–940ms 对应两次甩向；thump 实际 1.21s 压住 rig 落地压缩 1.22s；ping 实际 1.44s 对上天线回摆。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（强转场，放在一组 combo 的中段或收尾）；点击 ✗；状态切换 ✗（不绑 `uiSession`）。建议 combo：`['stretch','tornado','bounce','flip']`（先伸展、再被卷起、再弹跳）；或 `['dance','tornado','glance']`。不要紧接 `spin`（两个都在转，容易混成一次长转）；showcase 里放在 `waddle` 后也成立。
+- **时长 & 性能**：**1900ms**（`BOT_ACTIONS` 增 `['tornado', 1900]`），成本 **中**，一次性；新增约 18 个 overlay 节点（4 层弧 ×2 嵌套 + 7 debris + 3 dust），只动 transform / opacity，无 filter、无 JS 定时器。
+- **参考**：[Tornado · CodePen](https://codepen.io/nefejames/pen/OPLLogr) —— 借它把多层错位旋转叠在一起造旋风的做法（原文是文字的三层伪元素）；不抄文字效果、字体与配色。[BiquadFilterNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode) —— 借带通滤波器的频段 / Q 语义来写 `whisk` 的 240→1500→300Hz 扫频；不引入任何库。
+- **实现要点**：新增 `.astra-bot__vortex`、`.astra-bot__vortex-ring` ×4、`.astra-bot__vortex-arc` ×4、`.astra-bot__vortex-debris` ×7、`.astra-bot__vortex-dust` ×3；keyframes `astra-bot-tornado-root / -rig / -head / -arm-l / -arm-r / -antenna / -eyes / -vortex-ring / -vortex-spin / -debris / -dust`。复用 `.astra-bot__eyeball`、`.astra-bot__arm--left/right`、`.astra-bot__antenna`；root 用 `translateX`（不写 `right/bottom`，避免与漫游位置冲突）。不要复用 `astra-bot-spin`（属于 spin）与 `.astra-bot__orbit`；补 `CUES['action:tornado']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 18 · 极光（aurora）— 三条极光帘从身后游过，机器人仰头、天线像磁针般跟着摆
+
+- **动作**：`data-action='aurora'`，2200ms。0–320ms 慢抬头：rig `translateY(-3px)`、`rotate(-1.2°)`；双臂缓开（左 +10° / 右 −10°，左先 30ms）；head `rotate(-7°)`；eye `scale(1.06,1.10)`；eyeball `translate(-1.5px,-2.5px)`。320–1200ms 追光：rig `rotate -2.2°@500 → +1.8°@1000`、`translateX +2px@600 → -2px@1050`；head `-7°→+2°@900`；eyeball `(-2,-2.5)@500 → (+2,-3)@850 → (-1,-2)@1150`；antenna 当「磁针」：`-10°@480 → +11°@880 → -7°@1180`（origin `55px 21px`）。1200–1900ms 悬浮：rig `translateY -5px@1500 → -2px@1850`、`rotate +1.8°→-1.2°@1650`；antenna `+11°→-5°@1550 → +4°@1750 → 0@1920`；mouth `scale(.9)` 微收；cheeks `.55`；眼睛 1700ms 回 1。1900–2200ms：head 0、双臂 0@2100、1960–2060ms 眨眼。与 `stargaze` 的分工：这里头在 `-7°～+2°` 间追着带子左右漂，不是定睛仰视。
+- **特效**（成本 中）：静态 `.astra-bot__aurora`（内嵌 SVG `viewBox="0 0 140 84"`，`position:absolute; left:-20%; top:-2%; width:140%`，放 `.astra-bot__button` 之前）三条带：`M-6 36 C20 10 42 10 62 24 S102 44 136 14`、`M-8 56 C18 38 44 34 66 44 S106 60 138 40`、`M-4 22 C22 4 46 8 68 16 S104 30 134 8`。主带 `stroke-width` 12 / 9 / 7、`stroke:url(#auroraGradA/B/C)`（青绿 `#5ff3c8→#7a8cff`、紫 `#8b6dff→#ff8adf`、青 `#5fe8ff→#5ff3c8`）、`opacity:.28`，每条再叠一条同路径细高光（`stroke-width:2`、opacity .7）。`pathLength="1"` + `stroke-dasharray:1`，`stroke-dashoffset` 1→0 用 700ms，三条分别从 160 / 280 / 400ms 起描；整组 `translateX(-6px→+6px)` + `skewX(-4°→+4°)` 2200ms 缓呼吸。`.astra-bot__aurora-veil` 是 1 个 span：`height:26px; top:18%; width:130%; background: repeating-linear-gradient(96deg, transparent 0 4px, rgba(122,255,217,.12) 4px 5px); mask-image: linear-gradient(90deg, transparent, #000 20% 80%, transparent)`，`translateX(-10px→10px)`、opacity `0→.35→0`（2.0s）。5 个 `aurora-star`（1.5–2px 圆点，青 / 香槟）在 600–1600ms 内 `opacity .2→.9`，delay 200ms 递增。1800–2100ms 全部淡到 0。无 blur（对照参考页的 60px blur 色团，这里用描边渐变带）、无 filter；渐变 id 用 `React.useId` 保证唯一。
+- **音频**：`CUES['action:aurora']`。慢起垫音：`tone({at:0, freq:523.25, dur:1.75, type:'sine', gain:.032, attack:.38, send:.5, pan:-.2})`、`tone({at:.12, freq:783.99, dur:1.65, gain:.026, attack:.4, send:.55, pan:.2})`、`tone({at:.26, freq:1174.66, dur:1.55, gain:.018, attack:.45, send:.6})`、`tone({at:.2, freq:392, to:440, dur:1.5, gain:.03, attack:.4, send:.5})`（缓升五度）；微光 `bell(.5, 1318.5, 1.1, .022)`、`bell(.78, 1975.5, .9, .015)`、`ping(.98, 2637, .6, .012, .6)`；空气 `whisk(0, 1.8, 1800, 3600, .012, .7)`。主音效 1.8s，回声尾约 2.1s。**对齐**：第一枚 bell 实际 540ms 对第二带起描（280→980ms）；第二枚实际 820ms 对第三带起描（400→1100ms）；ping 1.02s 对 rig 右漂极值 1000ms；四条慢 attack 在约 400ms 齐亮，与 head -7° 峰值同拍。
+- **触发 & 连招**：自动随机 ✓（低频，只进 1–2 条慢 combo）；连招秀 ✓（安静段落）；点击 ✗；状态切换 ✗。建议 combo：`['stargaze','aurora','glance','wink']`；也可作 `sleepy` 前的最后一段清醒。不要和 `snow` 连续排（两套都 >2.2s，会让一轮连招过长）。
+- **时长 & 性能**：**2200ms**（`BOT_ACTIONS` 增 `['aurora', 2200]`），成本 **中**，一次性；约 12 个叠加节点（3 主带 + 3 高光 + 5 star + 1 veil），含小面积 `mix-blend-mode: screen` 与 `mask-image`，无 blur / filter / JS。
+- **参考**：[Aurora Borealis（Anil-Prajapat）· CodePen](https://codepen.io/Anil-Prajapat/pen/dPoyReN)（同见 [Stack Overflow 讨论](https://stackoverflow.com/questions/79965872/how-to-create-switch-for-aurora-borealis-background)）—— 借青绿 / 紫的多层色带与缓慢漂移；不抄它的 60px blur 大色团、8s 过场与全屏铺法。[OscillatorNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode) —— 借慢 attack / 长 release 的 sine 叠层思路；具体音程按本套重写。
+- **实现要点**：新增 `.astra-bot__aurora`、`.astra-bot__aurora-band`、`.astra-bot__aurora-highlight`、`.astra-bot__aurora-veil`、`.astra-bot__aurora-star` ×5；keyframes `astra-bot-aurora-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -band / -sway / -star / -veil / -fade`。SVG `linearGradient` 的 id 由 `React.useId` 生成；`aria-hidden`、`pointer-events:none`；不要动画 `.astra-bot__svg`（holo / glitch 在用），也不要用 `.astra-bot__scan`。补 `CUES['action:aurora']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 19 · 彗星（comet）— 压低、冲刺、沿弧回位，拖出一条渐隐的星尾
+
+- **动作**：`data-action='comet'`，1500ms。0–170ms 压低蓄力：rig `translate(4px,2px) rotate(3°) scale(1.05,.94)`；双臂后掠（左 `+22°`、右 `-22°`）；头 `rotate(4°)`；眼 `scaleY(.6)`；天线 `+14°` 拖后。170–650ms 冲刺：root `translate(-20px,-14px)@400 → (-28px,-20px)@650`；rig `rotate(-18°)@350`；天线 `+24°@300 → +10°@500`；双臂后掠（左 +35° / 右 −35°）；眼放大 1.08。650–900ms 弧顶回旋：root `(-28,-20)@650 → (-24,-28)@780 → (-8,-24)@900`；rig `rotate(-18°→-6°@750→+6°@880)`。900–1180ms 回位：root 在 1100ms `(0,-4px)`；rig rotate 0、`scale(.97,1.03)`@1120；天线 `-12°@1080`；双臂摊开（左 +14° / 右 −14°）。1180–1320ms 落地：root `translateY(0)`；rig `scale(.96,1.04)@1200 → 1.02@1280`。1320–1500ms 收束、1330–1420ms 眨眼。root 由 `astra-bot-comet-root` 负责位移，rig 只做倾斜 / 压缩，同一属性不叠两层。
+- **特效**（成本 中）：静态 `.astra-bot__comet`（绝对层、`pointer-events:none`，默认 opacity 0；随 root 一起位移）。3 条 `.astra-bot__comet-streak`：宽 2px、长 26 / 38 / 50px，`linear-gradient(90deg, var(--astra-accent-bright), transparent)`，从头部向右下拖，静止角 18° / 22° / 26°；动画 `scaleX(.15→1) translateX(2px→12px)` + opacity `0→.8→0`，各 520ms，delay 160 / 190 / 220ms。7 粒 `.astra-bot__comet-spark`（2–4px，四角星 clip-path；4 青 3 琥珀）从中心朝冲刺反向 ±25° 喷出 10–28px、`rotate(120–260°)`、380–520ms、delay 160–380ms。1 个 `.astra-bot__comet-halo`（24×24，`radial-gradient(circle, rgba(140,241,255,.5), transparent 68%)`，置头部）opacity `0→.6@220 → 0@780`。全部 1.35s 前结束；无 filter / blur、无 JS。不使用 `.astra-bot__spark`（点击星尘，740ms）与 `.astra-bot__warpfield`（launch 专用）。
+- **音频**：`CUES['action:comet']`。`whisk(.12, .42, 380, 3200, .06, .9)`；上冲滑音 `tone({at:.13, freq:420, to:1480, dur:.34, type:'triangle', gain:.06, send:.35})`；回落 `tone({at:.50, freq:1320, to:640, dur:.3, type:'sine', gain:.045, send:.4})`；两粒高光 `bell(.58, 1760, .4, .028)`、`ping(.7, 2093, .4, .018, .55)`；落地 `tone({at:1.04, freq:180, to:100, dur:.14, type:'sine', gain:.05, send:.12})` + `whisk(1.0, .16, 900, 420, .02, 1.0)`；收束 `ping(1.16, 1318.5, .28, .018, .45)`。主音效 1.48s，回声尾约 1.7s。**对齐**：whoosh 实际 160ms 与 launch 170ms 同拍；滑音峰值约 480ms 在弧顶；bell 实际 620ms 落在 650–780ms 的高点；thump 实际 1.08s 压住 1120ms 落地；ping 实际 1.2s 对回位。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（强开场 / 转场）；点击 ✗；状态切换 ✗。建议 combo：`['glance','comet','spin','wink']`（一记斜冲再接旋转收尾）；也可 `['stretch','comet','bounce','glance']` 当弹射。不要接 `fly`（起飞 2.3s 的垂直大位移会抵消这份轻巧的斜冲）。
+- **时长 & 性能**：**1500ms**（`BOT_ACTIONS` 增 `['comet', 1500]`），成本 **中**，一次性；约 11 个叠加节点（3 streak + 7 spark + 1 halo）+ root / rig 两条 transform 动画，只动 transform / opacity / 渐变，无 filter / JS。
+- **参考**：[Comet-js: A Real Comet / Shooting Star Effect for the Web](https://blog.elliottprogrammer.com/comet-js-a-real-comet-shooting-star-effect-for-the-web/) —— 借「彗核 + 渐隐尾 + 衰减」的构成；不抄它的 canvas 实现、粒子代码与参数。[ZzFX](https://github.com/killedbyapixel/zzfx) —— 借「用少数组参数生成滑音与包络」的思路来写 whoosh + 两段 glide；不复制其代码 / 预设。
+- **实现要点**：新增 `.astra-bot__comet`、`.astra-bot__comet-streak` ×3、`.astra-bot__comet-spark` ×7、`.astra-bot__comet-halo`；keyframes `astra-bot-comet-root / -rig / -head / -antenna / -arm-l / -arm-r / -eyes / -tail / -spark / -halo`。root 动画只写 `.astra-bot[data-action='comet']`（不碰 `right/bottom`）；keyframes 末尾必须 `translate(0,0)`，不留漂移；不要复刻 `astra-bot-takeoff` 的 `--astra-flight-height`。补 `CUES['action:comet']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 20 · 果冻（jelly）— 被戳一下后像果冻一样塌陷、过冲回弹、余震停住
+
+- **动作**：`data-action='jelly'`，1700ms。0–150ms 被戳塌陷：rig `scale(1.07,.93) translateY(2px)`；头滞后 190ms `rotate(1.5°)`；双臂外张（左 +14° / 右 −14°）；眼 `scaleY(.55)`；天线 `+10°`。150–430ms 回弹过冲：rig `scale(.95,1.06) rotate(-2.6°) translateY(-2px)`；头 `-2.2°@290`；双臂外张（左 +22° / 右 −22°）@330；眼 1.08@360；天线 `-9°@270`。430–680ms：rig `scale(1.035,.97) rotate(2.2°)`；头 `+1.8°`；双臂外张（左 +12° / 右 −12°）；天线 `+5°`。680–900ms：rig `scale(.985,1.015) rotate(-1.4°)`；头 `-.9°`。900–1080ms：rig `scale(1.008,.994) rotate(.7°)`。1080–1300ms 回 `scale(1)`；天线 `-3°@1030 → 0@1180`；双臂 0@1000；1120–1220ms 眨眼。1300–1700ms 静止。`rig` 的 origin 覆写为 `50% 96%`，挤压时脚不离地；弹簧约 2.1Hz（每拍 ~476ms 衰减）。
+- **特效**（成本 中）：`.astra-bot__jelly` 半透明胶质罩（84% × 90%，居中，`border-radius: 44% 44% 46% 46% / 42% 42% 52% 52%`；`background: radial-gradient(120% 90% at 30% 18%, rgba(255,255,255,.28), rgba(140,240,255,.08) 45%, rgba(140,240,255,.03) 70%)`；`box-shadow: inset 0 0 0 1px rgba(190,245,255,.28)`；`mix-blend-mode: screen`；opacity `0→.55@140 → .4→0@1350`），随 rig 同节奏挤压（delay 20ms，幅度 80%）。2 个 `.astra-bot__jelly-gloss` 高光（11×4px 白椭圆，位于左上与右上，随挤压反向漂 2px）。2 个 `.astra-bot__jelly-poke`：接触点（`left:68%; top:10%`）的 14px / 22px **虚线圆角圈**，动画 `scale(1.45→.78)`、opacity `.9→0`，300 / 360ms，delay 0 / 50ms——是向内缩的「被戳点」，不是向外扩的三圈 ripple。4 个 `.astra-bot__jelly-bubble`（3–5px，radial-gradient 白 → 透明）从下半身 8–16px 上升、横漂 ±4px、600–800ms、delay 200 / 330 / 470 / 620ms、opacity `0→.65→0`。全部 1350ms 前结束；无 filter、无 blur。
+- **音频**：`CUES['action:jelly']`。被戳细响 `noise({at:.08, dur:.03, from:900, to:500, gain:.018, q:2, send:.08})`；塌陷 thump `tone({at:.1, freq:180, to:92, dur:.2, type:'sine', gain:.12, attack:.008, send:.12})`；四段弹性滑音对在过冲峰上：`say(.39, 300, 240, .14, {gain:.055, pan:-.15})`、`say(.64, 235, 310, .14, {gain:.045, pan:.15})`、`say(.86, 300, 255, .12, {gain:.036, pan:-.1})`、`say(1.04, 255, 285, .10, {gain:.028, pan:.1})`；收束 `ping(1.18, 880, .3, .016, .45)`。主音效 1.52s，回声尾约 1.7s。**对齐**：thump 实际 140ms 对 150ms 塌陷峰；四条 `say` 实际 430 / 680 / 900 / 1080ms 正好压在四次回弹峰（音频 40ms 底噪 + at）；ping 实际 1.22s 对回稳。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓；点击 ✗（单击已有星尘与卡片 hop，不覆盖）；状态切换 ✗。建议 combo：`['peek','jelly','giggle']`（探头看一眼 → 被戳 → 笑）；或 `['glance','jelly','wink']`。别接 `bounce`（垂直弹跳 + 挤压回弹会连成一次奇怪的双跳）。
+- **时长 & 性能**：**1700ms**（`BOT_ACTIONS` 增 `['jelly', 1700]`），成本 **中**，一次性；9 个叠加节点（1 罩 + 2 高光 + 2 poke + 4 气泡），含小面积 `mix-blend-mode: screen` 与渐变，无 filter / JS。
+- **参考**：[Jelly Squeeze · motion study（README，固定 commit）](https://github.com/rayvelez27/instalanding.ai/blob/eef0d49769a26fdf91bc20eccb304dc995f9f088/motion/jelly-squeeze/README.md) —— 借「压扁 → 松开过冲 → 5 瓣余波 → 停住」的 1.6s 编排、2.1Hz 阻尼弹簧与「宽度随高度变化」；不抄它的 Canvas 2D 渲染、拖拽交互与甜点配色。[dylantarre/animation-principles](https://github.com/dylantarre/animation-principles) —— 借 squash & stretch / anticipation / follow-through 的段式；数值按 66–86px 的小机身缩小。
+- **实现要点**：新增 `.astra-bot__jelly`、`.astra-bot__jelly-gloss` ×2、`.astra-bot__jelly-poke` ×2、`.astra-bot__jelly-bubble` ×4；keyframes `astra-bot-jelly-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -coat / -gloss / -bubble / -poke`。在 `[data-action='jelly']` 下覆写 rig `transform-origin:50% 96%`；用 `animation-delay:20ms` 让胶罩跟 rig 错半拍；不要改全局 `.astra-bot__arm` 常驻动画。补 `CUES['action:jelly']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+---
+
+### 21 · 数据螺旋（helix）— 两条数据链从底座盘上天线，双臂交替「拉」起螺旋
+
+- **动作**：`data-action='helix'`，1900ms。0–180ms 预备：rig `translateY(1px)`、眼 `scaleY(.85)`、双臂 0。180–1600ms 四拍交替：A 180–520ms rig `rotate(-3.5°) translateX(-2px)`、左臂 `rotate(+58°)`（origin 沿用 `50% 12%`）、头 `+2°@300`、eyeball `(-1px,-2px)@300`、antenna `+8°@300`；B 520–860ms rig `rotate(+3.5°) translateX(+2px)`、左臂回 0@640、右臂 `rotate(-58°)@680`、头 `-2°`、eyeball `(+1px,-2px)`、antenna `-8°`；C 860–1200ms rig `rotate(-2.5°)`、左臂再抬 `+44°@1000`、antenna `+6°`、eyeball `(0,-3px)`；D 1200–1600ms rig `rotate(+2°)`、右臂再抬 `-44°@1340`、头回 0、antenna `-5°@1400`。rig 在 860–1400ms 附加 `translateY(-2px)` 被轻微托起。1600–1900ms：双臂 0@1680、rig 0@1740、antenna `+4°@1700 → 0@1800`、1650–1750ms 眨眼。
+- **特效**（成本 中）：静态 `.astra-bot__helix`（内嵌 SVG `viewBox="0 0 110 130"`，`position:absolute; inset:0; width:100%; height:100%`，放 `.astra-bot__button` 之前当背景层）两条 `.astra-bot__helix-strand`：按 `x=55±16·sin(5πt)`、`y=122−114t`（t 0→1）采样 25 点折线；A 青 `var(--astra-accent-bright)`、B 香槟 `#ffc27a`，`pathLength="1"`、`stroke-width:1.1`、`stroke-dasharray:1`，`stroke-dashoffset` 1→0 用 800ms（A 从 180ms、B 从 280ms 起）；6 条 `.astra-bot__helix-rung` 取 t=.08/.24/.40/.56/.72/.88（避开两股交叠的 t=k/5 零点），每条连线两股，`stroke-width:.7`、基态 opacity .2，从 300ms 起每 150ms 亮一条到 .9、200ms 后回 .2；6 个 `.astra-bot__helix-node`（r=1.8，青 3 金 3）从 y≈122 升到 y≈10，用 10 段 `translate` 近似 `x=±16·sin(5πt)`，900ms、delay 260–600ms、到顶 opacity→0。全组 1600–1800ms 淡出。只动 stroke-dashoffset / transform / opacity；无 filter；**不要** `.astra-bot__orbit`、`.astra-bot__scan`、`.astra-bot__signal-arc`。
+- **音频**：`CUES['action:helix']`。8 音左右交替上行琶音：`freq=[523.25,659.25,783.99,1046.5,1318.51,1568,2093,1568]`，`i=0…7` 时 `say(.10+.12*i, f, f, .09, {gain:.072-i*.005, pan:(i%2 ? .35 : -.35), send:.36})`；底座 `tone({at:0, freq:196, to:294, dur:.9, type:'sine', gain:.028, attack:.08, send:.35})`；数据流 `whisk(0, 1.1, 600, 2800, .025, 1.6)`；收束 `bell(.98, 1046.5, .6, .03)`、`ping(1.1, 1568, .4, .02, .55)`。主音效 1.54s，回声尾约 1.8s。**对齐**：8 音实际 140–980ms，第 1 / 2 音对 180 / 300ms 的左臂起抬；第 4 音实际 500ms 对 rig 第一次甩到右侧；第 8 音实际 980ms 与 bell 1.02s 对第三次左抬 1000ms；ping 实际 1.14s 对天线回正。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（tech 段）；点击 ✗；状态 `working` 适配——现有 effect 在 working 时仍循环动作但不放 `action:*`，做「数据在流」的无声伴跑正合适。建议 combo：`['scan','helix','holo','glance']`；或 `['curious','helix','telescope','glance']`。不要接 `orbit`（两者都绕身体转圈，连看像一次长转）。
+- **时长 & 性能**：**1900ms**（`BOT_ACTIONS` 增 `['helix', 1900]`），成本 **中**，一次性；约 14 个 SVG 形（2 股 + 6 rung + 6 node）+ 1 个渐变图层，只动 stroke-dashoffset / transform / opacity，无 filter / JS。
+- **参考**：[Double Helix DNA in THREE.js（hiteshsahu）· CodePen](https://codepen.io/hiteshsahu/pen/qBZREwo) —— 借双螺旋两股 + 横档 + 上行节点的结构；不抄它的 Three.js / 管状几何、贴图与配色，本套用 2D SVG 折线。[Tone.js · GitHub](https://github.com/Tonejs/Tone.js) —— 借 Transport 按时间表排音符、左右交替声部的编排思路；不引入 Tone.js，仍用现有 `audioCtx.currentTime + at` 的 `say` 排程。
+- **实现要点**：新增 `.astra-bot__helix`、`.astra-bot__helix-strand` ×2、`.astra-bot__helix-rung` ×6、`.astra-bot__helix-node` ×6；keyframes `astra-bot-helix-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -strand / -rung / -node / -fade`。复用 `.astra-bot__arm--left/right`、`.astra-bot__eyeball`、`.astra-bot__antenna`；不触碰 `.astra-bot__orbit`（orbit 动作会改它的 duration），不写 `.astra-bot__scan`。rung 的坐标可由同一 `t` 函数生成，避免手算错位；补 `CUES['action:helix']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 22 · 警报（siren）— 红光扫过、头部按拍左右摆，自己按掉开关后恢复冷静
+
+- **动作**：`data-action='siren'`，1800ms。0–120ms 抬头：rig `translateY(-1px) scale(1.01,.99)`；眼 `scale(.82,1)`；天线归直；头 0。120–840ms 摇头：`.astra-bot__head` 用 `steps(1,end)` 保持式硬切：`+9°@220 → -9°@380 → +9°@540 → -9°@700 → 0@820`（每段约 160ms）；rig 反向 `-3°/+3°/-3°/+3°` 同拍并在 rotate 外叠 `translateX ±1.5px`；双臂外张（左 +12° / 右 −12°）并随拍轻抖 ±2°；antenna 反向 `∓14°`；eyeball 固定居中、眼高 `.8`；mouth `scaleX(.8)`。840–1080ms 按掉开关：head 0；眼 `scaleY .15@880 → 1@920 → .15@980 → 1@1020` 两下利落眨；rig 回正；双臂 0@1000；antenna `+6°@860 → -4°@960 → 0@1040`。1080–1800ms：rig 小回弹 `scale(1.01,.99)@1140 → 1@1240`；头静止；antenna 阻尼 ±4°；眼恢复；cheeks .35；余下保持安静。
+- **特效**（成本 中）：① `.astra-bot__siren-wash`（`position:absolute; inset:-14px; border-radius:26px; pointer-events:none; mix-blend-mode:screen; background: radial-gradient(circle at 50% 40%, rgba(255,106,77,.42), rgba(255,170,80,.12) 45%, transparent 70%)`）用 `steps(1,end)`：opacity `0 → .55@140 → .12@280 → .55@420 → .12@560 → .55@700 → .12@840 → .55@980 → 0@1060`，之后保持 0。② `.astra-bot__siren-beam`（116% 方形居中，`border-radius:50%`；`background: conic-gradient(from 0deg, transparent 0 62deg, rgba(255,176,96,.4) 78deg, transparent 98deg 242deg, rgba(255,176,96,.4) 258deg, transparent 278deg 360deg)`）：`rotate(0→360°)` 900ms linear，120–1020ms 运行，opacity `0→.85→0`。③ `.astra-bot__siren-chevron` ×4：6px 的 `>`（`border-top/right:1.5px solid #ffb066; rotate(45°)`，右侧两枚镜像），置于左 6% / 右 6% 的 38% 与 54% 高度；在 160 / 440 / 720ms 各向外跳 4px、opacity `.2→.9→.2`，每次 120ms。另在 `[data-action='siren']` 内临时 `--astra-bot-state:#ff7a52`、`--astra-siren-warm:#ffc27a`（动作结束自动恢复，不写进主题 token）。全在 1060ms 前亮完；无 filter / blur；不复用 `.astra-bot__holo` / `.astra-bot__scan` / `.astra-bot__signal-arc`。
+- **音频**：`CUES['action:siren']`。四段 270ms wail，起于 at `.08 / .36 / .64 / .92`：第 1、3 段 620→980Hz 上滑，第 2、4 段 980→620Hz 下滑。每段 = `tone({at, freq, to, dur:.27, type:'triangle', gain:.055, attack:.015, send:.22})` + 同频同滑音的 `sawtooth`（`gain:.02`）；第 1、3 段再叠 `tone({at, freq:110, dur:.27, type:'sine', gain:.035, attack:.03, send:.1})` 低座。每次转音前加 `noise({at: t-.01, dur:.018, from:2400, to:1800, gain:.018, q:2, send:.08})`（4 次）。1.2s 后收束：`say(1.22, 660, 520, .09, {gain:.06})`、`say(1.32, 520, 440, .10, {gain:.05})`、`tone({at:1.2, freq:440, to:220, dur:.24, type:'sine', gain:.045, send:.2})`。主音效 1.45s，回声尾约 1.8s。**对齐**：四段 wail 实际起音 120 / 400 / 680 / 960ms，与 wash 的 140 / 420 / 700 / 980ms 四次闪亮同拍；头部 160ms 硬切（220 / 380 / 540 / 700 / 860ms）每拍错开半个 wail；1.2s 收束音接在 840–1080ms 的「按掉开关」上；没有 bell，避免听成铃音。
+- **触发 & 连招**：**默认不进随机连招**（避免把正常等待误读成报警）；连招秀 ✓，作为「警报测试」段一轮只放一次；点击 ✗；状态切换：未来若加 `error` 状态，可做一次性入口，同一会话冷却 ≥20s。建议 combo：`['glitch','siren','glance']`（故障 → 警报 → 张望确认），只在 showcase 或手动触发。showcase 中同一轮不要出现第二次。
+- **时长 & 性能**：**1800ms**（`BOT_ACTIONS` 增 `['siren', 1800]`），成本 **中**，一次性；6 个叠加节点（wash + beam + 4 chevron），因 `mix-blend-mode` / `conic-gradient` 小面积合成归中；无 filter / JS。`prefers-reduced-motion` 下整段不闪、不转，overlay 初始隐藏。
+- **参考**：[Emergency Lighting System · CodePen](https://codepen.io/wsgdandy/pen/OJgZpjR) —— 借红 / 琥珀交替频闪与分层灯条的警报语言；不抄它的灯条构造、SCSS 与整屏布局。[jsfxr · GitHub](https://github.com/chr15m/jsfxr) —— 借方波 / 锯齿 + 音高滑音的 warn 音型；不复制预设、不引入库，本套把 saw 压到 .02 gain 与 triangle 叠，避免刺耳。
+- **实现要点**：新增 `.astra-bot__siren-wash`、`.astra-bot__siren-beam`、`.astra-bot__siren-chevron` ×4；keyframes `astra-bot-siren-head / -rig / -antenna / -eyes / -arm-l / -arm-r / -wash / -beam / -chevron`。只在 `[data-action='siren']` 下改 `--astra-bot-state`；不动画 `.astra-bot__svg`（glitch / holo 在用），只让 head / rig / root 小范围动；「稀有」约束建议写进调度：若在 `BOT_COMBOS` 的自动池出现，给 siren 加 20s 冷却或只放 showcase 专用 combo。补 `CUES['action:siren']`、`BOT_ACTIONS`。
+
+### 23 · 绽放（bloom）— 十二片光瓣自胸口旋开，双臂像花萼上举、金粉升腾
+
+- **动作**：`data-action='bloom'`，2100ms。0–250ms 含苞下蹲：rig `translateY(2px) scale(.97,.94)`；双臂内收（左 −10° / 右 +10°）；头 `+3°`；眼 `scaleY(.75)`；antenna `-6°`。250–900ms 旋开：rig `translateY(-4px) scale(1.03,1.03)`，rotate `-1.5°@500 → +1.5°@750 → 0@900`；左臂 `0@250 → +88°@280 → +100°@620`，右臂 `0@300 → −88°@340 → −100°@680`；头 `0→-6°@350→-3°@650`；antenna `0→+6°@450→-4°@700→0@900`；300–1550ms 用 `.astra-bot__eye-arcs` 快乐眼（`.astra-bot__eyeball` opacity 0），mouth `scaleX(1.1)`，cheeks .7。900–1400ms 盛开：rig `rotate(-1.5°@1000 → +1.5°@1200 → 0@1400)`；双臂停在（左 +100° / 右 −100°）并以 ±2° 轻颤；antenna ±5°；`chest-core` opacity `.8→1.2→.8`（或 scale 1→1.15→1）。1400–1800ms 合拢：左臂 `+100°@1400 → +20°@1600 → 0@1750`，右臂 `-100°→-20°→0` 同拍晚 40ms；rig `scale(1,.98)@1600 → 1@1750`；头 0@1700；eye arcs 1550ms 关、eyeball 回，1600ms 起；antenna 0@1800。1800–2100ms 停稳，1850–1950ms 眨眼。
+- **特效**（成本 中）：`.astra-bot__bloom` 绝对 svg 层（`viewBox="0 0 140 140"`，`left:50%; top:68%; width:150%; transform:translate(-50%,-50%)`；放按钮前，`pointer-events:none`，默认 opacity 0）。12 片花瓣：8 片外瓣 `d="M70 70 C61 56 59 38 70 22 C81 38 79 56 70 70Z"`，各 `rotate(i*45 70 70)`；4 片内瓣同路径、`scale(.64)`、`rotate(22.5+i*90 70 70)`；填充 `radialGradient`，根部 `#ffe0a6` → 尖 `#ff9ecb`，opacity .45，`mix-blend-mode: screen`。`transform-origin: 70px 70px`；外瓣 250+i*40ms 起、650ms，`scale(.06→1.04@65%→1)`，余下保持并 ±3° 轻摆；内瓣 330+i*40ms 起、600ms。1450–1700ms 所有瓣 `scale(.2)` + opacity→0。6 粒 `.astra-bot__bloom-pollen`（2–4px 暖金光点）自胸口向四周上方飘 `dx −16…+16px`、`dy −34…−58px`，800–1100ms、delay 500–900ms、opacity `0→.8→0`。全部 1850ms 前淡完；无 filter / blur。`radialGradient` id 用 `React.useId` 生成唯一值。
+- **音频**：`CUES['action:bloom']`。四枚递升铃：`bell(.22, 523.25, .55, .035)`、`bell(.36, 659.25, .6, .033)`、`bell(.50, 783.99, .65, .03)`、`bell(.64, 1046.5, .8, .035)`；柔滑上滑 `tone({at:.24, freq:392, to:587.33, dur:.65, type:'triangle', gain:.04, attack:.08, send:.4})`；花瓣展开的轻气声 `whisk(.26, .7, 900, 3000, .016, .9)`；顶点 `ping(.84, 1568, .55, .022, .55)`；收拢处一枚弱铃 `bell(1.02, 1318.5, .7, .018)`。主音效 1.76s，回声尾约 2.0s。**对齐**：四铃实际 260 / 400 / 540 / 680ms，正对 8 片外瓣 250–530ms 的依次旋开；ping 实际 880ms 落在 65% 张开处；弱铃 1.06s 落在盛开保持段；whisk 300–1000ms 跟绽放全程。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（高光 / 收尾）；点击 ✗；状态切换 ✗。建议 combo：`['waddle','bloom','wink','sleepy']`（走两步 → 开花 → 眨眼 → 睡）；或 `['cheer','bloom','giggle']`（欢呼后接一朵花）。不要紧接 `love`（心形眼与花形光瓣相邻会抢主题）。
+- **时长 & 性能**：**2100ms**（`BOT_ACTIONS` 增 `['bloom', 2100]`），成本 **中**，一次性；约 18 个叠加节点（12 瓣 + 6 花粉）+ 1 个渐变 SVG 层，含小面积 `mix-blend-mode: screen`；无 filter / JS。
+- **参考**：[SCSS blooming flower animation（brandoncash）· CodePen](https://codepen.io/brandoncash/pen/OmEMLj) —— 借「花瓣绕中心成环、逐片旋转展开、transform-origin 在根部」的做法；不抄 20 瓣规模、SCSS 循环与页面布局，本套用 8 外 + 4 内并加了花粉。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借 bell 的泛音叠层与长 decay 包络；频率按五声音阶重排。
+- **实现要点**：新增 `.astra-bot__bloom`、`.astra-bot__bloom-petal` ×12、`.astra-bot__bloom-pollen` ×6；keyframes `astra-bot-bloom-rig / -arm-l / -arm-r / -head / -eyes / -arcs / -antenna / -petal / -pollen / -core / -fade`。复用 `.astra-bot__eye-arcs`、`.astra-bot__eyeball`、`.astra-bot__mouth`、`.astra-bot__cheeks ellipse`；不要用 `.astra-bot__heart-eyes`（love）或 `spawnEmote('heart')`。内瓣与外瓣共用类、用 `--i` / `:nth-child` 给角度与延迟；补 `CUES['action:bloom']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 24 · 飘雪（snow）— 十二片雪花落在周围，它缩肩、接雪、再抖掉天线上的雪帽
+
+- **动作**：`data-action='snow'`，2400ms。0–200ms 缩肩打颤：rig `translateX` 在 ±1.2px 间三步轻抖（60ms 一拍）、`scaleY(.985)`；双臂内抱（左 −12° / 右 +12°，并各 `translateX`（左 +1px / 右 −1px）抱向身体）；头 `+2°`；眼 `scaleY(.85)`。200–600ms 抬头看雪：head `-8°`；eyeball `(0,-2.2px)`；眼放大 1.06；antenna `+6°`；cheeks `.65`；rig `translateY(-1px)@400`。600–1600ms 摇摆：rig `rotate(-1.4°@830 → +1.4°@1200 → -1°@1500)`；head `-8°→-5.5°@1000→-8°@1400`；antenna `+6°@600 → +2°@900`；880ms 雪帽落下：antenna `-5°@930 → +3°@1060 → 0@1200`；780 / 860ms 双臂再打两个小颤（±2°）。1600–2100ms 抖雪：head `+4°@1660 → -4°@1760 → +2°@1860 → 0@1950`；antenna `+10°@1680 → -8°@1800 → +4°@1920 → 0@2040`；双臂 1850ms 松回 0；rig 0@2000。2100–2400ms 停稳；2180–2280ms 眨眼。
+- **特效**（成本 中）：`.astra-bot__snowfield`（`position:absolute; left:-14px; right:-14px; top:-30px; bottom:-6px; overflow:hidden; contain:paint; pointer-events:none; z-index:3`）内 12 片 `.astra-bot__snowflake`：8 粒圆点（2–4px 径向白点）+ 4 片六角雪晶（5–6px，由 1px 白条与 `::before/::after` 交叠出 3 条轴）。每片用 `--x`（0–100% 场宽）、`--dx`（−10…+10px）、`--rot`（90–220°）、`--d`（1200–1700ms）、`--delay`（0–500ms）；keyframes `astra-bot-snow-fall`：`0% translate(0,-12px) scale(.6) opacity 0 → 10% opacity .85 → 55% translate(var(--dx),48px) → 100% translate(0,98px) scale(1) opacity 0`，同时 `rotate(var(--rot))`，linear；`--d` + `--delay` 最晚 2.2s 落地，被 field 的 `overflow:hidden` 裁掉。`.astra-bot__snow-cap`（`left:50%; top:1.5%; width:12px; height:4px; transform:translateX(-50%)`；椭圆白帽 + `::before` 5×3 小鼓包）：860–940ms `scaleX(0→1)`、opacity→.92；1650–1860ms 缩小并淡到 0。全在 2.2s 前结束；无 filter / blur。不复用 `.astra-bot__emote-item`（浮字）与 `.astra-bot__spark`。
+- **音频**：`CUES['action:snow']`。空气底 `whisk(0, 1.8, 2200, 1200, .012, .7)`；暖垫 `tone({at:.08, freq:196, dur:1.9, type:'sine', gain:.026, attack:.4, send:.4})`；五枚轻铃：`bell(.24, 2093, .55, .02)`、`bell(.46, 2349.3, .5, .018)`、`bell(.70, 2637, .55, .016)`、`bell(1.00, 1975.5, .6, .015)`、`bell(1.34, 2349.3, .65, .013)`；雪帽落下 `noise({at:.82, dur:.05, from:520, to:260, gain:.018, q:1.1, send:.1})` + `tone({at:.84, freq:330, to:240, dur:.08, type:'sine', gain:.028})`；抖雪 `noise({at:1.64, dur:.15, from:1400, to:900, gain:.02, q:.8, send:.1})`；收束 `ping(1.84, 1568, .4, .014, .6)`。主音效 2.28s，回声尾约 2.4s。**对齐**：五铃实际 280 / 500 / 740 / 1040 / 1380ms 对应前五片雪花触顶下落；「噗」的落帽声实际 860ms 落在 880ms 雪帽落位、930ms 天线被压低头；抖雪噪声实际 1.68s 与 1660–2040ms 抖雪同拍；ping 实际 1.88s 对回稳。
+- **触发 & 连招**：自动随机 ✓（低频，只进 1 条慢 combo）；连招秀 ✓；点击 ✗；状态切换 ✗。建议 combo：`['stargaze','snow','sleepy']`（看星 → 落雪 → 入睡）；也可 `['aurora','snow','sleepy']` 作冬夜长篇。不要接 `bounce` / `dance` 这种会铲飞雪花的动作。
+- **时长 & 性能**：**2400ms**（`BOT_ACTIONS` 增 `['snow', 2400]`），成本 **中**，一次性；13 个叠加节点（12 雪花 + 1 雪帽），只动 transform / opacity，无 filter / JS；场层 `contain:paint` 防止重绘溢出到气泡。
+- **参考**：[Pure CSS Snowfall Animation Effect（optimisticweb）· CodePen](https://codepen.io/optimisticweb/pen/gOEprqp) —— 借「每朵 `.snowflake` 自带大小 / 延迟 / 时长，多片异步下落」的机制；不抄它全屏铺雪、数量与节日文案，这里只留 12 片在机身旁。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借「高频轻铃 + 低频垫 + 带通风噪」的分层；具体音高与频段按本套重写。
+- **实现要点**：新增 `.astra-bot__snowfield`、`.astra-bot__snowflake` ×12（`--dot` / `--crystal` 修饰）、`.astra-bot__snow-cap`；keyframes `astra-bot-snow-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -fall / -cap / -fade`。`--x` 与 delay 用 `:nth-child` 写明，避免 JS 分配；雪晶的三条轴用同一条 1px 白线旋转 0/60/120° 画成（可用 background 或伪元素）；不触碰 `.astra-bot__emote-item` / `.astra-bot__spark`；补 `CUES['action:snow']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 25 · 飞吻（kiss）— 单眼一眨、嘟嘴一吹，三枚唇印沿弧线飞向左上
+
+- **动作**：`data-action='kiss'`，1500ms。0–160ms：rig `scaleY(1.015)`；头 `rotate(-3°)`；右臂 `rotate(-30°)@160`；左眼开始闭合；antenna `+5°`。160–520ms 嘟嘴：右臂到嘴边 `rotate(+70°) translate(-12px,-22px)`（360ms 峰）；头 `-6°`；`.astra-bot__mouth` `scale(.58,1.25)`；左眼 `scaleY(.08)`、右眼 `scale(1.1)`；cheeks `.75`；rig `translateX(-1px)`；antenna `-6°`；左臂 `+8°`。520–820ms 吹出：头 `rotate(+3°) translateX(2px)@560`；右臂甩开 `rotate(-22°) translate(4px,-4px)@600 → rotate(-38°)@760`；嘴 `scale(.9)`；rig `translateX(2px)`；左眼 620ms 睁开；antenna `+8°@600`；头 0@800。820–1200ms：双眼换 `.astra-bot__eye-arcs` 快乐眼（780–1280ms，`eyeball` opacity 0）；头 `-2°@900→0`；双臂 1120ms 回 0；cheeks `.55`。1200–1500ms：eyeball 回、1300ms 眨眼一次、停。
+- **特效**（成本 低）：`.astra-bot__kiss`（绝对层、`pointer-events:none; z-index:3`、默认 opacity 0）内 3 枚 `.astra-bot__kiss-mark`：纯 CSS 唇印 = `left:52%; top:42%`，`--s` 为 9 / 12 / 15px；`::before` 8×4px 上唇椭圆 + `::after` 10×5px 下唇椭圆（相隔 1px）；`background:#ffb09a`，上唇 `border-radius:50% / 70% 70% 30% 30%`、下唇 `50% / 35% 35% 65% 65%`，`rotate(-14°)`，`box-shadow:0 0 6px rgba(255,150,130,.45)`。动画 650ms、delay 500 / 640 / 780ms：`0% translate(4px,2px) scale(.55) rotate(-14°) opacity 0 → 30% opacity .9 → 60% translate(-14px,-9px) scale(.95) rotate(-4°) → 100% translate(-44px,-30px) scale(1.2) rotate(8°) opacity 0`——机器人固定在右下角，所以弧线向左上（屏幕中央）飞，不出视口。2 个 `.astra-bot__kiss-puff`：6px 空心细圈（`border:1px solid rgba(255,211,194,.65)`）在嘴边，`scale(.7→1.9)`、`translate(-8px,-4px)`、opacity `.45→0`、320ms、delay 500 / 570ms。全部 1.35s 前结束；无 filter / blur；不用心形、不用 `.astra-bot__emote-item`。
+- **音频**：`CUES['action:kiss']`。轻吸气 `whisk(.05, .3, 300, 500, .012, .7)` + 唇齿细响 `noise({at:.1, dur:.02, from:2600, to:2000, gain:.016, q:2, send:.08})`；`mwah` 上滑 `tone({at:.44, freq:560, to:1240, dur:.13, type:'triangle', gain:.08, attack:.015, send:.35})`；爆破小气声 `noise({at:.56, dur:.035, from:1500, to:700, gain:.028, q:2.2, send:.15})`；尾音 `say(.6, 988, 1318.5, .1, {gain:.045, send:.45})`；两粒轻 ping `ping(.68, 1568, .35, .022, .55)`、`ping(.8, 2093, .3, .016, .55)`；收尾 `bell(.9, 1318.5, .45, .02)`。主音效 1.35s，回声尾约 1.55s。**对齐**：`mwah` 实际 480ms 起，盖住「嘟嘴 → 吹出」的 520ms 交接；爆破气声实际 600ms 对唇印第一枚离嘴；两枚 ping 的实际 720 / 840ms 对第二、三枚唇印（640 / 780ms 起）；bell 实际 940ms 落在快乐眼（780–1280ms）中段。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓；点击 ✗；状态切换 ✗。建议 combo：`['love','kiss','wink','giggle']`（爱心眼 → 飞吻 → 眨眼 → 笑）；或 `['glance','kiss','giggle']`。不要接 `sleepy`（情绪会断）；同一轮尽量不要与 `love` 之外的心形特效相邻。
+- **时长 & 性能**：**1500ms**（`BOT_ACTIONS` 增 `['kiss', 1500]`），成本 **低**，一次性；5 个叠加节点（3 唇印 + 2 气圈，唇印的上下唇用伪元素），只动 transform / opacity；无 filter / JS。
+- **参考**：[CSS Art Tutorial: Create the Blow Kiss Emoji With Only 4 Classes & Animation!（dev.to）](https://dev.to/eleftheriabatsou/css-art-tutorial-create-the-blow-kiss-emoji-with-only-4-classes-animation-2fei) —— 借「嘟嘴 → 吹出 → 心/吻飞出」的三段式与少量类拆解；不抄它的 emoji 造型、配色与心形（本套是唇印 + 原有 ASTRA-7） 。[Pink Trombone](https://dood.al/pinktrombone/) —— 借「声源 + 共振峰」的拟声直觉来写 560→1240Hz 上滑 + 1.5k→700Hz 气声；不引入语音合成或它的声道模型。
+- **实现要点**：新增 `.astra-bot__kiss`、`.astra-bot__kiss-mark` ×3、`.astra-bot__kiss-puff` ×2；keyframes `astra-bot-kiss-rig / -head / -arm-right / -eye / -mouth / -arcs / -antenna / -mark / -puff`。**左眼**用 `.astra-bot__eye:nth-child(1)` 闭合（现有 `wink` 闭的是第二只眼，别复刻 `astra-bot-wink-eye`）；不要用 `.astra-bot__heart-eyes`、也不要调 `spawnEmote('heart')`。happy 结束眼复用 `.astra-bot__eye-arcs`（780–1280ms，`eyeball` 隐藏）；补 `CUES['action:kiss']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+---
+
+### 26 · 哨声（whistle）— 嘟成「o」嘴吹一段六音滑哨，头顶亮起四级音阶与一条音高曲线
+
+- **动作**：`data-action='whistle'`，1700ms。0–180ms 吸气：rig `translateY(1.5px) scaleY(.99)`；头 `-3°`；眼 `scaleY(.85)`；嘴从 120ms 起嘟成 `scale(.55,1.15)`；左臂 `+14°`（叉腰），右臂 0；antenna `-5°`。180–1100ms 吹奏：head `-6°@300 → -3°@520 → -6°@720 → -2°@920 → 0@1100`；rig `rotate(-1.8°@380 → +1.8°@760 → 0@1100)`；antenna `-12°@340 → +10°@560 → -7°@780 → +4°@980 → 0@1150`；右臂 `−26°@420 → −14°@800 → 0@1150`；左臂 +14°→0@1100；眼 `scaleY(.8)` 保持 250–1000ms；cheeks `.6`。1100–1400ms 收气：嘴回 1（1150–1250ms）、头 0、rig 0、眼回 1、antenna 阻尼 ±4°。1400–1700ms 停稳；1450–1540ms 眨眼。
+- **特效**（成本 低）：主角是 `.astra-bot__whistle-pitch`（SVG `viewBox="0 0 64 26"`，`position:absolute; left:4%; top:-20px; width:92%; height:26px`）：折线 `M2 20 C10 18 12 10 20 7 S28 4 34 10 S42 18 48 9 S57 16 62 14`，`stroke` 用 accent→`#ffc27a` 的线性渐变，`stroke-width:1.2`、`pathLength="1"`，`stroke-dashoffset` 1→0 用 600ms、240ms 起描；里面 2 个 `.astra-bot__whistle-beat`（r=1.6）在 420 / 640ms 各 `scale(.6→1.3→.6)`。`.astra-bot__whistle-scale`（`left:7%; top:-18px; width:26px; height:22px`，4 条横杠的 SVG：长 8 / 12 / 16 / 20px、高 2px、圆角、左对齐）按 300 / 460 / 620 / 780ms 依次 `opacity .2→1→.45`（每次 160ms），点亮后保持 .6；1180–1350ms 与 pitch 一起淡出。`.astra-bot__whistle-glow`（10px 径向光，嘴边）在 300 / 560 / 820ms 三次脉动，`opacity 0→.35→.1`。全在 1350ms 前结束；无 filter / blur。**不做从嘴边飞出的弧**：上半部 11 echo 已用 3 道嘴边竖弧（见 前文 01–15），本套改用「音高曲线 + 4 级音阶条 + 嘴光」，两套不会撞视觉；也不复用 `.astra-bot__signal-arc`（天线 → scan / telescope）。
+- **音频**：`CUES['action:whistle']`。6 段 sine 滑哨（attack .04，send .45）：`tone({at:.16, freq:880, to:987.77, dur:.22, gain:.05})` → `tone({at:.37, freq:987.77, to:1174.66, dur:.18, gain:.048})` → `tone({at:.54, freq:1174.66, to:1318.51, dur:.20, gain:.046})` → `tone({at:.73, freq:1318.51, to:987.77, dur:.24, gain:.044})` → `tone({at:.97, freq:987.77, to:1174.66, dur:.16, gain:.04})` → `tone({at:1.12, freq:1174.66, to:880, dur:.24, gain:.038})`；第 1、4 段叠高八度泛音 `tone({at:.16, freq:1760, to:1975.5, dur:.2, type:'sine', gain:.012, send:.5})`、`tone({at:.73, freq:2637, to:1975.5, dur:.22, type:'sine', gain:.009, send:.5})`；气息 `whisk(.14, 1.15, 2200, 3000, .016, 2.2)` + 起音 `noise({at:.15, dur:.03, from:3000, to:2400, gain:.014, q:2, send:.1})`。可选颤音：在 cue 内建 1 个 5.5Hz sine LFO → gain 9 → 各 osc 的 `frequency`，1.45s `stop()`；不想加节点就把第 3、4 段各拆成 40ms 的反向 micro-glide。主音效 1.4s，回声尾约 1.6s。**对齐**：第 1 音实际 200ms 对 180ms 的嘟嘴起点；第 2–4 音实际 410 / 580 / 770ms 对 4 级音阶条 300 / 460 / 620 / 780ms 与 antenna 摆动 340 / 560 / 780ms；音高曲线实际 280–880ms 与第 1–4 音同形；末音 1.16–1.40s 对 1100–1400ms 的收气。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓；点击 ✗；状态 `working` 适配（现有 working 循环静音，正好当哼歌）。建议 combo：`['curious','whistle','giggle','bounce']`；或 `['dance','whistle','bounce']`（跳完吹一声）。不要接 `giggle` 之前太久（两套都用嘴部与高音，连在一起像同一次笑声）。
+- **时长 & 性能**：**1700ms**（`BOT_ACTIONS` 增 `['whistle', 1700]`），成本 **低**，一次性；3 个叠加容器 = 2 个轻量 SVG（pitch：1 path + 2 beat；scale：4 条横杠）+ 1 个 glow，只动 transform / opacity / stroke-dashoffset；无 filter / JS。
+- **参考**：[Horse Flute](https://www.positioniseverything.net/horse-flute/) —— 借「振荡器 + 受控 vibrato + 轻气息噪声」的哨 / 笛音构成；不抄它的完整合成器、按键交互与代码。本套只用 6 段短滑音 + 可选的共享 LFO。[OscillatorNode · MDN](https://developer.mozilla.org/en-US/docs/Web/API/OscillatorNode) —— 借 `frequency` 指数滑音与 `stop()` 生命周期，保持纯 Web Audio、无音频文件。
+- **实现要点**：新增 `.astra-bot__whistle-pitch`（SVG，含 `.astra-bot__whistle-beat` ×2）、`.astra-bot__whistle-scale`（SVG，4 条横杠）、`.astra-bot__whistle-glow`；keyframes `astra-bot-whistle-rig / -head / -mouth / -eyes / -antenna / -arm-right / -pitch / -beat / -scale / -glow`。`.astra-bot__mouth` 用 `transform-box: fill-box; transform-origin:center`；不新建从嘴出发的弧（`.astra-bot__echo-wave` 已是 11 echo 的；也不要放进 `.astra-bot__signal` 组）。LFO 若采用，只建一次、结束即 `stop()`。补 `CUES['action:whistle']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 27 · 皮影（shadow）— 暖黄灯幕后，一只影子先抬手起舞，机器人晚半拍跟演
+
+- **动作**：`data-action='shadow'`，2300ms。0–250ms 灯暗：rig `translateY(2px) scale(.985,.97)`；头 `+3°`；眼 `scaleY(.45)`；双臂内收（左 −6° / 右 +6°）；antenna `-5°`；同时把 `.astra-bot__sparkles`、`.astra-bot__aura`、`.astra-bot__face-glow`、`.astra-bot__chest-core` 的 opacity 压到 .35。250–800ms 影子先抬手、机器人后跟：左臂 `rotate(+95°)@300 → +100°@600`，右臂 `−95°@380 → −100°@680`；rig `rotate(-3°@420 → +3°@700)`；head `+5°@460 → -5°@720`；rig 叠 `translateX -2px@450 → +2px@720`；antenna `-12°@500 → +10°@800`。800–1600ms 摇摇摆摆：rig `rotate(-4°@900 → +4°@1150 → -3°@1400 → +2°@1580)`；左臂 `+100°→+60°@1030→+95°@1250`，右臂 `−100°→−62°@930→−96°@1300`；head 反向跟随；rig 叠 `translateX ±3px`；antenna `±12°`。1600–1950ms 谢幕：rig `rotate(+7°) translateY(3px)@1760`；head `+6°`；双臂 1780ms 降到（左 +18° / 右 −18°）；rig x 回 0。1950–2300ms 灯回：rig 回正 1990ms；双臂 0@2050；head 0@2100；眼 2050ms 睁开、2150–2240ms 眨眼；antenna 0@2150；上面被压暗的发光件 opacity 回 1。
+- **特效**（成本 中）：`.astra-bot__shadow-stage`（`position:absolute; inset:-26px -22px -8px; z-index:-1; border-radius:24px; pointer-events:none;`）做暖黄灯幕：`background: radial-gradient(ellipse at 48% 46%, #ffd696 0%, rgba(255,176,86,.55) 30%, rgba(120,70,30,.22) 60%, transparent 78%)`，`::after` 叠 `repeating-linear-gradient(0deg, rgba(70,40,18,.12) 0 1px, transparent 1px 3px)` 的纸纹；opacity 0 → .9@140 → .78@420 → .92@560（保持）→ 0@2180。`.astra-bot__shadow-cast`：inline SVG 84×92（`left:58%; top:8%; width:72%; height:80%`；`fill:#23150c; opacity:.62`），一只原创两臂剪影：头 `<ellipse cx=42 cy=20 rx=9 ry=10>`、身 `<path d="M30 32H54L60 76H24Z">`、两只手臂 `<rect x=12 y=32 width=5 height=40 rx=2.5>` 与 `x=67`（各包在 `.astra-bot__shadow-arm--left/right` 的 `<g>` 里，origin 在肩 14.5px/69.5px,34px），胸口 2 个镂空点 `<circle cx=37 cy=48 r=1.5>`、`cx=47 cy=60 r=1.2`，`fill:#f2c27a; opacity:.85`。影子**领先 60ms** 做同一套手臂 / 摇摆：左臂 240ms 起抬，右臂 320ms 起抬，900ms 起与机器人同摆，1660ms 起鞠躬；opacity 0→.62@260 → .62@1850 → 0@2000。3 粒 `.astra-bot__shadow-mote`（1.5–2.5px 琥珀点）在灯锥里上漂 14–22px，900ms、delay 300 / 600 / 900ms、opacity `0→.5→0`。全在 2.2s 前淡完；**无** filter / blur、不用 `.astra-bot__holo` / `.astra-bot__scan`。
+- **音频**：`CUES['action:shadow']`。灯亮拨杆：`noise({at:.08, dur:.035, from:1600, to:900, gain:.04, q:2.4, send:.15})` + `tone({at:.08, freq:180, to:120, dur:.06, type:'triangle', gain:.05, send:.2})`；底噪 `tone({at:.1, freq:146.83, dur:1.75, type:'sine', gain:.035, attack:.2, send:.25})`；5 个拨弦音（每个 `tone({at, freq, dur:.18, type:'sawtooth', gain:.035, attack:.004, send:.35, pan: i%2 ? .3 : -.3})` + 一个 22ms 高带噪声瞬态 `noise({at, dur:.022, from:2200, to:1400, gain:.012, q:2, send:.08})`）：`at=.26 293.66`、`.46 349.23`、`.72 392`、`1.02 440`、`1.32 523.25`；谢幕 `tone({at:1.62, freq:392, to:261.63, dur:.28, type:'triangle', gain:.05, send:.3})` + `ping(1.7, 880, .35, .018, .5)`；熄灯 `noise({at:1.94, dur:.03, from:1200, to:700, gain:.03, q:2.2, send:.1})`。主音效约 1.95s，回声尾约 2.2s。**对齐**：拨杆声实际 120ms 与灯幕 140ms 同拍；5 个拨弦实际 300 / 500 / 760 / 1060 / 1360ms 对影子 / 机器人抬臂与摇摆；谢幕音 1.66s 对 1600–1950ms 的鞠躬；熄灯声实际 1.98s 对 1950–2300ms 的回灯。
+- **触发 & 连招**：自动随机 ✓（低频，只进 1 条 combo，免得频繁变暗）；连招秀 ✓（叙事段）；点击 ✗；状态切换 ✗（夜间 / 勿扰不要自动触发）。建议 combo：`['telescope','shadow','glance','sleepy']`（远望 → 灯下小戏 → 张望 → 困）；或 `['stargaze','shadow','sleepy']`。不要与 `aurora` / `snow` 堆在同一轮慢 combo 里。
+- **时长 & 性能**：**2300ms**（`BOT_ACTIONS` 增 `['shadow', 2300]`），成本 **中**，一次性；约 10 个叠加元素（灯幕 1 + 剪影 6 形 + 3 微尘），只动 transform / opacity 与渐变，无 filter / JS。
+- **参考**：[Perforated paper shadow puppets · lumreels guidance（固定 commit）](https://github.com/lumtekvn/lumreels/blob/161897ab2cf90f7e1396f157bd9ce6e8d2ad0d75/templates/guidance-en/032.md) —— 借「琥珀油纸灯幕 + 深色剪影 + 镂空金色光点」的视觉语言；不抄它的乌鸦 / 山水 / 纸张纹理与构图。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借拨弦瞬态的带通噪声 + 短 decay 写法；音序按本套五声动机重排。
+- **实现要点**：新增 `.astra-bot__shadow-stage`、`.astra-bot__shadow-cast`（内嵌 SVG，含 `.astra-bot__shadow-arm--left/right`）、`.astra-bot__shadow-mote` ×3；keyframes `astra-bot-shadow-stage / -lamp / -rig / -head / -arm-l / -arm-r / -cast / -cast-arm-l / -cast-arm-r / -mote / -eyes / -dim`。舞台用 `z-index:-1`（同 ripple 的层级做法，不新建 stacking context）；「压暗」只调既有发光元素的 opacity，不新增 filter（`.astra-bot__aura` 既有 blur 保留但不动它）；不写 `.astra-bot__scan` / `.astra-bot__holo` 类。补 `CUES['action:shadow']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 28 · 蒸汽（steam）— 长长呼出一口白汽，双肩下沉、胸口缓慢降温
+
+- **动作**：`data-action='steam'`，2400ms。0–220ms 吸气：rig `scaleY(1.02) translateY(-1px)`；头 `-3°`；眼 `scaleY(.35)`；双臂内收（左 −4° / 右 +4°）；antenna `+4°`；cheeks `.45`。220–700ms 呼出：rig `translateY(3px) scaleY(.96)@420`；双臂左 `+12°`、右 `-12°`，各 `translateY(2px)`；头 `+5°@500`；眼 `.55`；antenna `-8°@520`；`chest-core` opacity `.55`。700–1300ms 松弛回升：rig `translateY(1px) scaleY(.985)@900 → 0@1200`；头 `+2°@900 → 0@1250`；眼 `.8`；双臂外张（左 +8° / 右 −8°）@900 →（左 +2° / 右 −2°）@1200；antenna `-4°@900 → 0@1300`。1300–1800ms 第二口小呼：rig `scaleY(.985) translateY(1px)@1400`；双臂外张（左 +6° / 右 −6°）；头 `+2.5°`；眼 `.65`；antenna `-4°`。1800–2200ms 回稳：rig 0@1950；双臂 0；头 0；眼 1；antenna 0@2050；`chest-core` 回 1。2200–2400ms 停稳，2250–2340ms 眨眼。
+- **特效**（成本 中）：`.astra-bot__vapor`（**前缀用 vapor 不用 steam：上半部 12 overheat 已占用 `.astra-bot__steam` 做烟团，见 前文 01–15**；绝对层、默认 opacity 0、`pointer-events:none`、`z-index:3`）内 5 个 `.astra-bot__vapor-puff`：形状 `border-radius: 52% 48% 55% 45% / 55% 52% 48% 45%`，`background: radial-gradient(ellipse at 35% 30%, rgba(255,255,255,.62), rgba(190,235,255,.28) 45%, transparent 72%)`（不用 blur，靠渐变透明边）；起点与尺寸：嘴边 2 个（53% 42%，10px；49% 46%，14px）、双耳 2 个（14% 31%，8px；86% 31%，8px）、胸口 1 个（54% 68%，12px）；`--dx` 取 −12 / −8 / −18 / +16 / +4 px，`--dy` 取 −36 / −44 / −28 / −30 / −24 px；动画 `translate(0,0) scale(.35) opacity 0 → 20% opacity .55 → translate(var(--dx),var(--dy)) scale(1.25–1.6) opacity 0`，900–1300ms，delay 240 / 360 / 480 / 600 / 760ms。3 粒 `.astra-bot__vapor-bead`（2px 圆点，`left:40% / 52% / 63%; top:36%`）opacity `0→.55@450→0@1050`。1 个 `.astra-bot__vapor-cool`（`inset:-8px`，`background: radial-gradient(ellipse at 50% 60%, rgba(140,225,255,.18), transparent 65%)`，`mix-blend-mode:screen`）opacity `0→1@350→0@1400`。全在 2060ms 前结束；无 filter / blur。定位与 01–15 的 overheat 相反：冷白 / 青、慢、下沉；不复用任何「overheat」命名与暖红。
+- **音频**：`CUES['action:steam']`。呼气主体 `noise({at:.2, dur:.85, from:1800, to:600, gain:.05, q:.8, attack:.12, send:.15})`；高频嘶声 `whisk(.22, .55, 3200, 1800, .018, 1.2)`；下滑叹息 `tone({at:.22, freq:330, to:196, dur:.78, type:'sine', gain:.045, attack:.12, send:.35})`；冷底 `tone({at:.3, freq:196, dur:1.4, type:'sine', gain:.025, attack:.3, send:.3})`；第二口 `tone({at:1.28, freq:262, to:196, dur:.5, type:'sine', gain:.028, attack:.1, send:.3})`；收束 `ping(1.5, 659.25, .45, .018, .5)`、`ping(1.72, 523.25, .45, .014, .5)`。主音效 2.2s，回声尾约 2.4s。**对齐**：呼气噪声实际 240ms 起，对 220–700ms 的沉肩下沉；`whisk` 实际 260ms 与耳侧白汽同起；第二口 tone 实际 1320ms 对 1300–1800ms 的小呼；两枚 ping 实际 1540 / 1760ms 落在回稳段；没有 bell，避免听成庆祝。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（慢拍缓冲）；点击 ✗；状态切换 ✗（`done` 已有星芒 emote + 完成和弦，不覆盖；若要「长任务后冷却」需另加显式入口）。建议 combo：`['dance','steam','sleepy']`（跳完喘口气再睡）；或 `['stretch','steam','glance']`。不要接 `siren` / `glitch`（紧张与放松的语义会互相削弱）。
+- **时长 & 性能**：**2400ms**（`BOT_ACTIONS` 增 `['steam', 2400]`），成本 **中**，一次性；9 个叠加节点（5 白汽 + 3 珠 + 1 冷静光），含小面积 `mix-blend-mode: screen`，无 filter / JS；puff 仅用渐变边缘，不做 `filter: blur()`。
+- **参考**：[Smoke effect · CodePen](https://codepen.io/ilyanice/pen/MvmJJj) —— 借「低透明度径向渐变圆 + 放大 + 淡出」表现烟团；不抄它的全屏背景图、blur 滤镜与多条 15s 大循环，改成 5 团 1.3s 的静态节点。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借带通噪声扫频（1800→600Hz）与长 attack 的呼气包络；频率 / 增益按本套重写。
+- **实现要点**：新增 `.astra-bot__vapor`、`.astra-bot__vapor-puff` ×5、`.astra-bot__vapor-bead` ×3、`.astra-bot__vapor-cool`；keyframes `astra-bot-vapor-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -core / -puff / -bead / -cool`。`.astra-bot__chest-core` 的 opacity 动画不要覆盖常驻 `astra-bot-core` 的其余规则（`data-action` 结束后自动回）；把 `--dx/--dy` 写在 `:nth-child` 上；**不要**用 `blur()` 或 canvas，cloud 用渐变边界；不复用 `.astra-bot__emote-item`（z 字 emote 属于 sleepy）；类名用 `vapor-*` 避开 overheat 的 `.astra-bot__steam`（它在 overheat 里是 5 团暖烟），不与其共用任何 keyframe。补 `CUES['action:steam']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+---
+
+### 29 · 终端打字（typewriter）— 跟着八拍敲完一行命令，「叮」一声换行、光标闪烁
+
+- **动作**：`data-action='typewriter'`，1900ms。0–120ms 就位：rig `rotate(-1°)`；眼 `scaleY(.7)`；双臂抬到键盘位（左 −28° / 右 +28°）；antenna `+4°`。120–920ms 八拍打字（每拍 100ms）：`.astra-bot__head` 逐拍点头 `translateY(1.4px)` 并左右 `±.8°` 交替；左臂奇拍从 −28° 压到 −40°，右臂偶拍从 +28° 压到 +40°；rig `translateX` 交替 ±.8px；eyeball 在 300 / 500 / 700ms 三步右移到 +3.5px；antenna 每拍 ±2° 轻点；mouth `scaleX(.9)`。920–1120ms 回车：head `translateX(2px)@960 → 0@1040`；rig `translateX(2px)@960 → 0@1060`；antenna `-8°@950 → +3°@1030 → 0@1110`；1000–1060ms 眨眼。1120–1420ms 满意：head 点头 2.5px@1150；`.astra-bot__eye-arcs` opacity 1（1160–1500ms，`eyeball` 隐藏）；antenna `+2°`；双臂 1300ms 降到（左 −8° / 右 +8°）。1420–1700ms：eye arcs 1560ms 关、eyeball 回；双臂 0；rig 正。1700–1900ms：1750–1820ms 眨眼，停。
+- **特效**（成本 低）：`.astra-bot__term`（`position:absolute; left:50%; top:-24px; transform:translateX(-50%); padding:3px 6px; border-radius:4px; background:rgba(4,12,20,.82); border:1px solid color-mix(in srgb, var(--astra-accent-bright) 45%, transparent); font:9.5px/1.35 var(--ds-font-family-code); color:var(--astra-accent-bright); white-space:pre; pointer-events:none; z-index:4; opacity:0`）内两行：`.astra-bot__term-line--cmd` 文本 `ASTRA-7> ok_`（12 字符），`width:0→12ch` + `steps(12,end)`、800ms、delay 120ms，`overflow:hidden`、`border-right:.55ch solid currentColor` 作光标（`caret` 320ms `step-end` 闪）；`.astra-bot__term-line--result` 文本 `done_`（5 字符，`#ffc27a`），`width:0→5ch` + `steps(5,end)`、200ms、delay 1000ms。整条 120–160ms 淡入到 1、1700–1860ms 淡出。只在一个约 90×30px 的绝对定位块内触发布局；若想零重排，可改 `clip-path: inset(0 100% 0 0 → 0 0 0 0)` 并把光标拆成独立 `.astra-bot__term-caret`。文本是装饰：`aria-hidden="true"`，不进 live region。无 filter / blur。
+- **音频**：`CUES['action:typewriter']`——**只写一个 cue**，8 声键击全部用 `at` 排在里面（不要逐字 `play()`，会被 60ms 同 cue 节流吞掉）：`i=0…7`，`at=.08+.1*i`，`noise({at, dur:.018, from:2600+(i%3)*180, to:1500, gain:.022, q:2.6, attack:.002, send:.05})`；`i` 为偶数时再叠 `tone({at, freq:i%4===0 ? 900 : 1000, dur:.014, type:'square', gain:.012, send:.05})`；回车 `whisk(.86, .18, 500, 900, .014, 1.2)`；`叮`：`bell(.88, 1760, .3, .03)` + `ping(.9, 2637, .2, .015, .55)`；结果行：`say(.96, 659.25, 659.25, .07, {gain:.04})`、`say(1.04, 880, 880, .07, {gain:.04})`；收束 `ping(1.14, 1318.5, .25, .018, .5)`。主音效 1.4s，回声尾约 1.55s。**对齐**：8 声键击实际 120–820ms，正好每 100ms 落在 8 次点头上（首声 120ms 对第一拍）；`叮` 实际 920ms = 命令行 12 字描完 / 回车开始；结果行两音实际 1000 / 1080ms 对 1000ms 出现的 `done_`；ping 实际 1180ms 对满意点头 1150ms。
+- **触发 & 连招**：自动随机 ✓；连招秀 ✓（tech 段）；点击 ✗；状态 `working` 最合适——现有 working 循环静音，终端打字当「正在敲命令」的无声伴跑。建议 combo：`['scan','typewriter','telescope','glance']`（扫描 → 打字 → 张望 → 确认）；或 `['curious','typewriter','glance','wink']`。不要接 `glitch`（都有「字符 / 故障」气质，相邻会显得重复）。
+- **时长 & 性能**：**1900ms**（`BOT_ACTIONS` 增 `['typewriter', 1900]`），成本 **低**，一次性；叠加元素：1 条终端带 + 2 行文字 + 1 个内侧光标（可选 1 个独立 caret）；只有一个 90×30px 内的小范围 width 动画，无 filter / JS / 音频文件。
+- **参考**：[Typewriter Effect · CSS-Tricks](https://css-tricks.com/snippets/css/typewriter-effect/) —— 借 `steps()` 逐字揭示 + 闪烁光标的方案；不抄它的大标题场景、`ch` 宽度与页面布局。[steps() · CSS-Tricks](https://css-tricks.com/almanac/functions/s/steps/) —— 借 `steps(n, end)` 的「分格跳变」语义来对齐 12 字 / 8 拍（命令行 12 格，结果行 5 格）。[Sound Design for UI（ui-craft sound.md）](https://github.com/educlopez/ui-craft/blob/HEAD/skills/ui-craft/references/sound.md) —— 该文把「Typing」标为通常不加声；本套是低频一次性角色表演，只放 8 个极轻 click 且整体只触发一次，真实输入框打字不要沿用。
+- **实现要点**：新增 `.astra-bot__term`、`.astra-bot__term-line`、`.astra-bot__term-line--cmd`、`.astra-bot__term-line--result`、可选 `.astra-bot__term-caret`；keyframes `astra-bot-type-rig / -head / -arm-l / -arm-r / -eyes / -antenna / -term-in / -type-cmd / -type-result / -caret / -term-out`。字号用 `var(--ds-font-family-code)`（`ch` 以等宽计）；`steps()` 的动画要用 `animation-timing-function: steps(12, end)` 单独写，不要被 `ease` 覆盖；整条 `pointer-events:none`、`aria-hidden`。补 `CUES['action:typewriter']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+### 30 · 无线信号（wifi）— 四格信号弧逐格点亮，数据包从天线落进胸口确认连接
+
+- **动作**：`data-action='wifi'`，1600ms。0–180ms 校准：head `rotate(+6°)`；antenna `rotate(-16°)`；rig `translateY(1px) scale(.99)`；眼 `scaleY(.85)`；右臂 `+22°`、左臂 `6°`。180–760ms 四步（180 / 340 / 500 / 660ms）：head `+6°→+3°→0→-2°→0@800`；antenna `-16°→-8°→0→+8°→+12°`（每步 160ms）；eyeball `(2px,-2.5px)@220 → (0,-3px)@600`；rig `scaleY(1.01)@500`；右臂 `+30°@660`；眼 660ms 放大到 1.03。760–1080ms 确认：rig `translateY(-2px) scale(1.01)@790 → 1@920`；head 回 0 并于 820ms 轻点 1px；antenna `+16°@800 → 0@960`；`.astra-bot__eye-arcs` 780–1100ms（或只用 800ms 单次眨眼）；双臂 1000ms 回；`chest-core` 脉冲 `1.25@800 → 1@980`。1080–1400ms 保持：rig 0；antenna `+3°@1120 → -2°@1240 → 0@1360`；eye arcs 关、eyeball 回。1400–1600ms：1440–1520ms 眨眼，停。
+- **特效**（成本 低）：`.astra-bot__wifi` 内嵌 SVG `viewBox="0 0 44 34"`（`position:absolute; left:50%; top:-22px; width:42px; transform:translateX(-50%); pointer-events:none; opacity:0`）。底部 `.astra-bot__wifi-dot`（`circle cx=22 cy=29 r=2`）；4 条 `.astra-bot__wifi-arc`：半径 7 / 13 / 19 / 25，圆心 (22,29)，从左上 135° 到右上 45° 的 90° 上弧（`M(22−r·.707) (29−r·.707) A r r 0 0 1 (22+r·.707) (29−r·.707)`），`stroke: var(--astra-accent-bright)`、`stroke-width:2.4`、round、基态 opacity .14；按 180 / 340 / 500 / 660ms 依次在 160ms 内亮到 1、回落到 .6；760–960ms 四条一起做一次呼吸 `.6→.95→.6`（合计 320ms），随后 1300–1480ms 淡到 0。`.astra-bot__wifi-lock`（amber 小环 r=3.8 圈住基座点，`stroke:#ffc27a`，`pathLength=1`，`stroke-dasharray:1`，780–960ms 描满）。3 个 `.astra-bot__wifi-packet`（2–3px 青点，`box-shadow:0 0 4px var(--astra-accent-bright)`）：从天线（`left:50%; top:6%`）落到胸口（`top:68%`）：`0% translate(0,0) opacity 0 → 20% opacity .9 → 45% translate(-3px,30px) → 70% translate(3px,54px) → 100% translate(0,62px) opacity 0`，360ms、delay 260 / 420 / 580ms。全在 1480ms 前结束；无 filter / blur。**不复用** `.astra-bot__signal-arc`（scan / telescope 的 3 条天线弧）与 `.astra-bot__scan`。
+- **音频**：`CUES['action:wifi']`。四格升调 ping，起于 `at=.14 / .30 / .46 / .62`：`ping(.14, 659.25, .2, .028, .4)`、`ping(.30, 783.99, .2, .028, .4)`、`ping(.46, 987.77, .2, .03, .4)`、`ping(.62, 1174.66, .22, .032, .45)`；数据流 `whisk(.22, .6, 600, 2400, .022, 1.2)` 与天线校准 `tone({at:0, freq:196, to:294, dur:.18, type:'sine', gain:.032, attack:.03, send:.3})`；连接确认 `bell(.74, 1318.51, .45, .03)`、`bell(.86, 1760, .4, .024)`、`ping(.96, 2637, .3, .014, .6)`；落定 `ping(1.12, 1568, .3, .014, .5)`。主音效 1.46s，回声尾约 1.6s。**对齐**：四枚 ping 实际 180 / 340 / 500 / 660ms 与四条弧点亮逐格同拍；lock 环 780ms 与 bell 实际 780ms 同拍；`bell(0.86)` 实际 900ms 对 `eye-arcs` 与呼吸；packet 260 / 420 / 580ms 起，实际落点 620 / 780 / 940ms 对确认段；`ping(1.12)` 实际 1160ms 对回稳。
+- **触发 & 连招**：自动随机 ✓（tech 段）；连招秀 ✓；点击 ✗；状态：可选在 `waiting → working`（提交 / 连接建立）做一次性触发——需另加边沿判断；与 `launchTick` 的 warp 同帧时以 warp 优先、wifi 顺延 300ms，不改变现有调度。建议 combo：`['glance','wifi','helix','cheer']`（看一眼 → 连上 → 数据流 → 欢呼）；或 `['curious','wifi','holo']`。不要接 `scan`（天线弧语言相邻，容易看成同一个扫描）。
+- **时长 & 性能**：**1600ms**（`BOT_ACTIONS` 增 `['wifi', 1600]`），成本 **低**，一次性；1 个轻量 SVG（4 弧 + 底点 + lock）+ 3 个 packet 节点，只动 stroke-dashoffset / transform / opacity；无 filter / JS。
+- **参考**：[SVG Animate WiFi · CodePen](https://codepen.io/nucliweb/pen/kBgPGv) —— 借「4 条 WiFi 弧按顺序从底到外逐格加亮、再回落」的节奏（原文用 SMIL 串联 fill-opacity）；不抄它的 SMIL / 全屏尺寸 / 配色，本套用 CSS 动画并加天线 → 胸口的 3 颗数据包。[Web Audio SFX Synthesis Reference](https://github.com/ai-workspace-lab/xworkspace-core-skills/blob/main/skills/audio-production/sound-fx-for-video/references/web-audio-synthesis.md) —— 借「逐级 ping 上行 + 两枚 bell 确认」的阶梯式正向反馈；频率按现有音阶重选。
+- **实现要点**：新增 `.astra-bot__wifi`（SVG）、`.astra-bot__wifi-arc` ×4、`.astra-bot__wifi-dot`、`.astra-bot__wifi-lock`、`.astra-bot__wifi-packet` ×3；keyframes `astra-bot-wifi-head / -antenna / -rig / -eyes / -arm-r / -arc / -packet / -lock / -dot / -chest / -fade`。不要复用 `.astra-bot__signal-arc`（它是 `.astra-bot__signal` 里给 scan / telescope 的 3 条弧）或 `.astra-bot__scan`；SVG 放在 `.astra-bot__button` 之后并 `pointer-events:none`，不遮点击；packet 的纵向行程按 `top:6% → 68%`≈62px 估算；更稳的做法是让 packet 的 `top` 在 keyframes 里由 6% 走到 68%（百分比随 root 高度缩放），避免 66–86px 宽度变化时落点偏移。补 `CUES['action:wifi']`、`BOT_ACTIONS`、`BOT_COMBOS`。
+
+---
+
+## 与既有 25 个动作 / 已有效果的边界（速查）
+
+| 本套 | 最容易混淆的既有项 | 本套不可替代的新点 |
+| --- | --- | --- |
+| 16 heartbeat | `love`（心形眼 + 5 颗爱心）、`ripple`（三圈环） | 两拍胸压 + 一条 ECG 描线 + 胸核脉冲；没有心形表情、没有三圈环 |
+| 17 tornado | `spin`（1.05s 整圈 360°）、`waddle`（左右步） | 被卷离地（−12px）并斜甩，不是整圈转；4 层收窄漏斗弧 + 7 碎片 |
+| 18 aurora | `holo`（青扫描线）、`stargaze`（定睛仰视） | 三条渐变光带在身后游动；头跟着带子左右追、天线磁针；不是扫描 / 定睛 |
+| 19 comet | `fly`（2.3s 垂直起飞）、`warp`（故障横移）、`orbit`（轨道环爆） | 斜向 28px 抛物弧去回 + 渐隐彗尾 / 7 火花；不是垂直起飞，也不是故障闪移 |
+| 20 jelly | `bounce`（垂直弹跳）、`stretch`（上下拉伸） | 不离开地面；2.1Hz 阻尼挤压 + 旋转余震 + 半透明胶质罩 + 向内缩的被戳点 |
+| 21 helix | `orbit`（轨道环）、`holo`（投影闪）、`scan`（天线弧 + 悬浮） | 两条正弦链 + 6 横档 + 6 上行节点；双臂交替上拉 + 8 音左右 pan 琶音 |
+| 22 siren | `glitch`（1.1s 切片故障） | 不切 SVG；头部 160ms 硬切摇头 + 旋转锥形光束 + 红 / 琥珀 wash + 上 / 下滑警报 |
+| 23 bloom | `cheer`（双手举 + 和弦，1.3s） | 胸口 12 片光瓣由小旋开 + 6 粒金粉；没有花瓣就不叫 bloom |
+| 24 snow | `sleepy`（2.6s 困倦）、`stargaze` | 12 粒雪花 + 天线雪帽；缩肩、接雪、抖雪；不困、不飘 z |
+| 25 kiss | `love`（心形眼 + 飘心）、`wink`（0.9s 闭第二只眼） | 左眼闭 + 嘟嘴 + 右臂到嘴边吹 + 3 枚唇印弧线；没有心形眼、没有心形飘字 |
+| 26 whistle | `giggle`（音符 emote + 笑）、`scan`（天线 signal-arc）、同批 `echo`（3 道嘴边竖弧） | 「o」嘴型 + 6 段正弦滑哨 + 4 级音阶条 + 音高曲线 + 嘴光；不画嘴边弧，不是音符，也不是回波 |
+| 27 shadow | `holo`（青扫描 + 闪烁） | 暖黄灯幕 + 独立两臂剪影先动 60ms、机器人后演；无扫描线、无青闪 |
+| 28 steam | `sleepy`（困）、同批 `overheat`（暖橙烟团） | 冷白 / 青白汽 + 双肩下沉 + 缓慢降温；不是困倦；CSS 用 `vapor-*` 避开 overheat 已占的 `.astra-bot__steam`，语义也相反 |
+| 29 typewriter | `glitch`（切片乱码，1.1s）、`holo`（扫描） | 双行 mono 终端条（12ch / 5ch）逐字 `steps()` + 8 个键击声 + 叮；不是乱码、不是全息 |
+| 30 wifi | `scan` / `telescope` 的 `.astra-bot__signal-arc`（3 条天线弧） | 4 条由点向外点亮的满弧 + 3 颗从天线落到胸口的数据包 + 连接锁环；不是扫描 |
+
+## 跨半部合并时的近邻检查（交给 lead）
+
+以下跨 01–15 的相邻主题不是事实判断，而是合并时的检查清单；本文件已把 16–30 一侧的语义写死，避免撞车：
+
+- **28 steam ↔ 12 overheat（已发现一处类名撞车，已在我方避让）**：上半部 12 已用 `.astra-bot__steam` ×5 画暖色烟团、`astra-bot-steam` 作 keyframe；本文件 28 的 CSS 前缀已全部改为 `.astra-bot__vapor*` / `astra-bot-vapor-*`（`data-action`、cue 仍叫 steam / `action:steam`）。语义上 steam 是冷白 / 青、放慢、下沉的「降温放松」，overheat 是暖橙、加速、抖动的「升温告警」，正好相反；合并时请保留 vapor 前缀，或双方统一改成带 slug 的 `steam28-` / `overheat-`。
+- **22 siren ↔ 12 overheat**：两套都会在各自 action 作用域内临时改 `--astra-bot-state`（siren `#ff7a52`；overheat `#ff9b63`），属性撤销即回；不要把它们排在同一轮相邻，也注意 siren 的 `-beam` / `-wash` 与 overheat 的 `-heat-wave` / `-flicker` 不要换名互用。
+- **24 snow ↔ 15 rain**：snow 是 12 粒慢速六角雪晶 + 雪帽 + 缩肩；rain 若做雨丝 / 数字雨 / 敲击，请保留更快的下落与不同的落点，且不要复用 `astra-bot-snow-fall`。
+- **26 whistle ↔ 11 echo**：已主动避开——whistle 不做嘴边弧，改成「音高曲线 + 4 级音阶条 + 嘴光」；echo 保留 3 道嘴边竖弧 + 折返墙线。两边类名 / keyframe 不共用，视觉不再重叠。
+- **30 wifi ↔ 06 radar**：wifi 是 4 格弧逐格点亮 + 数据包纵向落胸 + 连接锁；radar 若做 360° 扫掠 + 回波点阵，天然互补，别也用 4 格弧。
+- **27 shadow ↔ 08 spotlight / 14 mirror**：shadow 的独占是「暖黄灯幕 + 独立影子角色先演」；spotlight 若是跟随指针的聚光、mirror 若是镜像翻转，都不冲突；若 spotlight 也用暖黄，请保留 shadow 的剪影叙事。
+- **19 comet ↔ 13 portal**：comet 是本体斜向冲刺 + 尾迹 + 弧线回位；portal 若是环状门 / 旋涡吸入，不冲突；若 portal 也移动本体，请让 comet 保留「尾迹 + 弧线」。
+- **23 bloom ↔ 09 bubble**：bloom 的 6 粒金粉是实心光点；bubble 若用圆泡描边，请别让花粉也变成描边气泡。
+- **29 typewriter ↔ 10 sneeze / 11 echo 的字符感**：typewriter 只做终端条，不碰 `glitch` 切片与字符乱码；其它半部若用字符，请让 typewriter 独占「阶梯宽度 + 键盘音」。
+
+## 成本统计与落地推荐
+
+| 成本 | 套数 | 编号 |
+| --- | --- | --- |
+| 低 | 5 | 16 heartbeat、25 kiss、26 whistle、29 typewriter、30 wifi |
+| 中 | 10 | 17 tornado、18 aurora、19 comet、20 jelly、21 helix、22 siren、23 bloom、24 snow、27 shadow、28 steam |
+| 高 | 0 | —（本批全部避免大面积 filter / canvas / rAF；3 个原本最贵的想法已换成等价但更省的实现） |
+| **合计** | **15** | **总时长 28,500ms · 均 1,900ms** |
+
+**最推荐的 3 套**
+
+1. **16 heartbeat（低）**：性价比最高。只多 1 条 SVG 心电图 + 两下低频 thump，就把 `.astra-bot__chest-core` 与天线讲成了「活着的机体」；与 `love` 的差别一眼可见；`working` 时还能当无声心跳底拍，不占音频也不加事件。
+2. **29 typewriter（低）**：最像「Astra Terminal」的一套。一个 90×30px 的双行等宽终端条 + 8 个键击声 + 一声叮，成本低、辨识度高，放进 `working` 的静音循环里讲「正在敲命令」再合适不过；文本 `aria-hidden`，不碰真实聊天内容。
+3. **21 helix（中）**：本批最有「数据生命感」的视觉，双链 + 横档 + 上行节点 + 左右交替 pan 的 8 音琶音是三件套咬得最紧的一套；与 `scan` / `holo` 组成 tech combo 的观感收益最高。若更看重与状态机挂钩、想省成本，可把第 3 名换成 **30 wifi（低）**：4 格弧 + 3 颗数据包 + 「连上了」的两枚铃，技术上最轻、语义最明确。
+
+**落地顺序建议**：P0 先做 `heartbeat`、`typewriter`、`wifi`、`kiss`、`whistle`（成本低、辨识度高、互不依赖）；P1 做 `aurora`、`jelly`、`steam`、`snow`、`bloom`、`comet`（中等成本，补齐情绪与季节）；P2 做 `tornado`、`helix`、`siren`、`shadow`（节点最多 / 有 blend 或 conic，放最后集中打磨）。`siren` 建议只在连招秀或手动入口出现，其余 14 套都可进 `BOT_COMBOS` 的自动池（慢套控制组合数量，避免一轮过长）。
+
+## 参考链接与核验说明
+
+- 新增外部链接于 2026-12-17 通过 `web_search` 获取；用 `curl`（模拟浏览器 UA）检查：Comet-js 博客、instalanding.ai 的 jelly README、dev.to、positioniseverything、CSS-Tricks 两篇、MDN（OscillatorNode / BiquadFilterNode）、GitHub（lumreels、ui-craft、xworkspace-core-skills、Tone.js、ZzFX、jsfxr）等返回 200（GitHub 偶发 429，重试后 200）。CodePen 的 Heart Beat、Tornado、Aurora、DNA、bloom、snow、Emergency Lighting、Smoke、SVG Animate WiFi 对命令行返回 403（与 `docs/references.md` 记录的情况一致，浏览器可正常打开）；Aurora 另附了引用了该 pen 的 Stack Overflow 讨论页。
+- 以上参考只借**机制与编排**：不复制任何第三方源码、SVG / 图片、字体、音频、角色造型或整段样式；数值（角度、ms、Hz、gain、px）均按 Astra 的 66–86px 机身与现有 helper 重写。若将来要直接复用某段代码，先核对对应仓库许可证与署名要求。
+- 本文不修改 `client.js`、`docs/references.md` 或任何其它文件；落地时按各套「实现要点」把 `BOT_ACTIONS`、`CUES`、CSS 与 `BOT_COMBOS` 四处接上即可。
