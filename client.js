@@ -3172,10 +3172,11 @@ window.__ModuleLoader__.load({
   mask-repeat: no-repeat;
   mask-image: linear-gradient(transparent 76px, black 140px),
     linear-gradient(90deg,transparent,#000 10% 88%,transparent),
+    linear-gradient(transparent, #000 19%, #000 86%, transparent),
     linear-gradient(90deg,transparent,#000 12% 100%);
-  mask-position: center, 264px center, right bottom;
-  mask-size: 100% 100%, var(--port) 100%, var(--port) 46%;
-  mask-composite: intersect, add;
+  mask-position: center, 264px center, right bottom, right bottom;
+  mask-size: 100% 100%, var(--port) 100%, var(--port) 46%, var(--port) 46%;
+  mask-composite: intersect, add, intersect, add;
 }
 .astra-traffic[data-manual='true'] { mask: none; opacity: 1; }
 .astra-sky[hidden] { display: none; }
@@ -7265,9 +7266,15 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
             const edge = 12
             const maxRight = Math.max(edge, window.innerWidth - root.offsetWidth - edge)
             const maxBottom = Math.max(edge, window.innerHeight - root.offsetHeight - edge)
+            const gutter = window.innerWidth / 2 - 572
+            const wide = gutter >= root.offsetWidth + 48 && window.innerHeight >= 540
             let next = roamRef.current
             for (let attempt = 0; attempt < 6; attempt += 1) {
-              const candidate = {
+              const left = wide && Math.random() < .5
+              const candidate = wide ? {
+                right: (left ? window.innerWidth - 264 - gutter : 0) + 24 + Math.random() * (gutter - root.offsetWidth - 48),
+                bottom: edge + Math.random() * Math.max(0, (left ? maxBottom - 100 : window.innerHeight * .45 - root.offsetHeight - edge))
+              } : {
                 right: edge + Math.random() * Math.max(0, maxRight - edge),
                 bottom: edge + Math.random() * Math.max(0, maxBottom - edge)
               }
