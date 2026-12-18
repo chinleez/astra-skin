@@ -431,6 +431,7 @@ await ok('the space-battle armory holds 20+ distinct skills', async () => {
     assert.ok(source.includes('astra-bot__weapon--' + skill.kind), `${skill.kind} has CSS`)
   }
   assert.ok(source.includes("className: 'astra-bot__weapon "), 'weapon overlay is rendered')
+  assert.ok(source.includes("className: 'astra-bot__bubble-volley'"), 'bubble has an armory trigger')
 })
 
 console.log(`\n${passed} UI wiring checks passed.`)

@@ -216,6 +216,7 @@ window.__ModuleLoader__.load({
         botSound: 'Sound effects',
         botMute: 'Mute sound',
         botUnmute: 'Enable sound',
+        botVolley: 'Fire the armory',
         comboExplore: 'Curious exploration',
         comboLove: 'Heart-flutter party',
         comboStroll: 'Stargazing stroll',
@@ -243,6 +244,7 @@ window.__ModuleLoader__.load({
         botSound: '音效',
         botMute: '关闭音效',
         botUnmute: '开启音效',
+        botVolley: '武器库开火',
         comboExplore: '好奇探索',
         comboLove: '心动派对',
         comboStroll: '漫步观星',
@@ -270,6 +272,7 @@ window.__ModuleLoader__.load({
         botSound: 'サウンド効果',
         botMute: '音を消す',
         botUnmute: '音をオン',
+        botVolley: '兵器庫を発射',
         comboExplore: 'わくわく探検',
         comboLove: 'ときめきパーティー',
         comboStroll: 'よちよち星空散歩',
@@ -297,6 +300,7 @@ window.__ModuleLoader__.load({
         botSound: 'Efectos de sonido',
         botMute: 'Silenciar sonido',
         botUnmute: 'Activar sonido',
+        botVolley: 'Disparar el arsenal',
         comboExplore: 'Exploración curiosa',
         comboLove: 'Fiesta de ilusión',
         comboStroll: 'Paseo estelar',
@@ -324,6 +328,7 @@ window.__ModuleLoader__.load({
         botSound: 'Effets sonores',
         botMute: 'Couper le son',
         botUnmute: 'Activer le son',
+        botVolley: 'Tirer l’arsenal',
         comboExplore: 'Exploration curieuse',
         comboLove: 'Fête du cœur qui bat',
         comboStroll: 'Promenade sous les étoiles',
@@ -351,6 +356,7 @@ window.__ModuleLoader__.load({
         botSound: 'Soundeffekte',
         botMute: 'Ton aus',
         botUnmute: 'Ton an',
+        botVolley: 'Arsenal abfeuern',
         comboExplore: 'Neugierige Erkundung',
         comboLove: 'Herzklopfen-Party',
         comboStroll: 'Sternen-Spaziergang',
@@ -378,6 +384,7 @@ window.__ModuleLoader__.load({
         botSound: 'Звуковые эффекты',
         botMute: 'Выключить звук',
         botUnmute: 'Включить звук',
+        botVolley: 'Огонь из арсенала',
         comboExplore: 'Любопытное исследование',
         comboLove: 'Вечеринка влюблённых',
         comboStroll: 'Прогулка под звёздами',
@@ -405,6 +412,7 @@ window.__ModuleLoader__.load({
         botSound: 'Efeitos sonoros',
         botMute: 'Silenciar som',
         botUnmute: 'Ativar som',
+        botVolley: 'Disparar o arsenal',
         comboExplore: 'Exploração curiosa',
         comboLove: 'Festa do coração',
         comboStroll: 'Passeio estelar',
@@ -2396,6 +2404,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   pointer-events: none;
   --weapon-light: hsl(var(--weapon-hue, 190) 95% 72%);
   --weapon-aim: 205deg;
+  --weapon-dx: 0px;
+  --weapon-dy: 0px;
+  --weapon-ndx: 0px;
+  --weapon-ndy: 0px;
+  --weapon-dist: 176px;
 }
 
 .astra-bot__weapon > span {
@@ -2404,17 +2417,122 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   opacity: 0;
 }
 
+.astra-bot__weapon-reticle {
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
+  width: 54px;
+  height: 54px;
+  margin: -27px 0 0 -27px;
+  box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--weapon-light) 58%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 12px -2px var(--weapon-light), inset 0 0 10px -5px var(--weapon-light);
+  animation: astra-bot-weapon-reticle 1.05s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.astra-bot__weapon-reticle::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  bottom: -5px;
+  width: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, transparent, var(--weapon-light) 28% 72%, transparent);
+  opacity: 0.85;
+}
+
+.astra-bot__weapon-reticle::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: -5px;
+  right: -5px;
+  height: 1px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, var(--weapon-light) 28% 72%, transparent);
+  opacity: 0.85;
+}
+
+.astra-bot__weapon-impact {
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  background:
+    linear-gradient(90deg, transparent 0 12%, #fff 42% 58%, transparent 88%) center / 100% 2px no-repeat,
+    linear-gradient(0deg, transparent 0 12%, #fff 42% 58%, transparent 88%) center / 2px 100% no-repeat,
+    radial-gradient(circle, #fff 0 5%, var(--weapon-light) 13% 25%, transparent 56%);
+  filter: drop-shadow(0 0 8px var(--weapon-light)) drop-shadow(0 0 22px var(--weapon-light));
+  mix-blend-mode: screen;
+  animation: astra-bot-weapon-impact 0.78s 0.15s cubic-bezier(0.15, 0.75, 0.25, 1) both;
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-impact,
+.astra-bot__weapon--drone .astra-bot__weapon-impact { animation-delay: 0.34s; }
+
+.astra-bot__weapon--burst .astra-bot__weapon-shards,
+.astra-bot__weapon--ring .astra-bot__weapon-shards,
+.astra-bot__weapon--missile .astra-bot__weapon-shards {
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
+  width: 0;
+  height: 0;
+  opacity: 1;
+}
+
+.astra-bot__weapon--burst .astra-bot__weapon-shards i,
+.astra-bot__weapon--ring .astra-bot__weapon-shards i,
+.astra-bot__weapon--missile .astra-bot__weapon-shards i {
+  position: absolute;
+  left: -1.5px;
+  top: -1.5px;
+  display: block;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 6px var(--weapon-light);
+  animation: astra-bot-weapon-shard 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) var(--shard-delay, 0ms) both;
+}
+
 .astra-bot__weapon--beam .astra-bot__weapon-beam {
   left: 50%;
   top: 43%;
-  width: 176px;
+  width: var(--weapon-dist, 176px);
   height: 3px;
   margin-top: -1.5px;
   border-radius: 99px;
   transform-origin: 0 50%;
-  background: linear-gradient(90deg, #fff 0 8%, var(--weapon-light) 14% 30%, color-mix(in srgb, var(--weapon-light) 55%, transparent) 48%, transparent);
+  background: linear-gradient(90deg, #fff 0 6%, var(--weapon-light) 12% 64%, color-mix(in srgb, var(--weapon-light) 72%, #fff 12%) 84%, #fff 100%);
   filter: drop-shadow(0 0 4px var(--weapon-light)) drop-shadow(0 0 12px var(--weapon-light));
   animation: astra-bot-weapon-beam 0.66s ease-out both;
+}
+
+.astra-bot__weapon--beam .astra-bot__weapon-beam::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -7px;
+  bottom: -7px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent, var(--weapon-light) 12% 88%, transparent);
+  filter: blur(5px);
+  opacity: 0.55;
+}
+
+.astra-bot__weapon--beam .astra-bot__weapon-beam::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  transform: translateY(-50%);
+  background: linear-gradient(90deg, transparent, #fff 12% 88%, transparent);
+  mix-blend-mode: screen;
 }
 
 .astra-bot__weapon--beam .astra-bot__weapon-core {
@@ -2445,21 +2563,44 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   width: 18px;
   height: 3px;
   border-radius: 99px;
-  background: linear-gradient(90deg, #fff, var(--weapon-light));
+  background: linear-gradient(90deg, transparent, var(--weapon-light) 45%, #fff 100%);
   box-shadow: 0 0 6px var(--weapon-light);
   transform-origin: 0 50%;
   animation: astra-bot-weapon-missile 0.8s ease-out var(--missile-delay, 0ms) both;
 }
 
-.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(1) { --missile-angle: 196deg; --missile-delay: 0ms; }
-.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(2) { --missile-angle: 214deg; --missile-delay: 70ms; }
-.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(3) { --missile-angle: 183deg; --missile-delay: 140ms; }
-.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(4) { --missile-angle: 228deg; --missile-delay: 40ms; }
-.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(5) { --missile-angle: 170deg; --missile-delay: 120ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i::before {
+  content: '';
+  position: absolute;
+  right: 100%;
+  top: 1px;
+  width: 34px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--weapon-light));
+  opacity: 0.55;
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i::after {
+  content: '';
+  position: absolute;
+  right: -2px;
+  top: -2px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px var(--weapon-light);
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(1) { --missile-delta: -8deg; --missile-delay: 0ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(2) { --missile-delta: 4deg; --missile-delay: 70ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(3) { --missile-delta: -4deg; --missile-delay: 140ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(4) { --missile-delta: 9deg; --missile-delay: 40ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(5) { --missile-delta: -13deg; --missile-delay: 120ms; }
 
 .astra-bot__weapon--burst .astra-bot__weapon-core {
-  left: 50%;
-  top: 43%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
   width: 44px;
   height: 44px;
   margin: -22px 0 0 -22px;
@@ -2470,8 +2611,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-bot__weapon--burst .astra-bot__weapon-ring {
-  left: 50%;
-  top: 43%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
   width: 90px;
   height: 90px;
   margin: -45px 0 0 -45px;
@@ -2482,8 +2623,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-bot__weapon--ring .astra-bot__weapon-ring {
-  left: 50%;
-  top: 43%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
   width: 96px;
   height: 96px;
   margin: -48px 0 0 -48px;
@@ -2493,9 +2634,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation: astra-bot-weapon-ring 1s cubic-bezier(0.2, 0.7, 0.3, 1) both;
 }
 
+.astra-bot__weapon--burst .astra-bot__weapon-ring,
+.astra-bot__weapon--ring .astra-bot__weapon-ring { animation-delay: 0.12s; }
+
 .astra-bot__weapon--void .astra-bot__weapon-orb {
-  left: 50%;
-  top: 43%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
   width: 70px;
   height: 70px;
   margin: -35px 0 0 -35px;
@@ -2505,9 +2649,21 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation: astra-bot-weapon-void 1.05s cubic-bezier(0.3, 0.2, 0.3, 1) both;
 }
 
+.astra-bot__weapon--void .astra-bot__weapon-orb::before {
+  content: '';
+  position: absolute;
+  inset: -16px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 12%, var(--weapon-light) 22%, transparent 32% 48%, color-mix(in srgb, var(--weapon-light) 70%, #fff) 56%, transparent 68% 100%);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 55%, #000 56% 68%, transparent 70%);
+  mask-image: radial-gradient(circle, transparent 0 55%, #000 56% 68%, transparent 70%);
+  animation: astra-bot-weapon-swirl 0.9s linear both;
+  opacity: 0.85;
+}
+
 .astra-bot__weapon--ward .astra-bot__weapon-ward {
-  left: 50%;
-  top: 44%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(44% + var(--weapon-dy, 0px));
   width: 104px;
   height: 104px;
   margin: -52px 0 0 -52px;
@@ -2518,9 +2674,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation: astra-bot-weapon-ward 1.05s ease-out both;
 }
 
+.astra-bot__weapon--ward .astra-bot__weapon-ward::before {
+  content: '';
+  position: absolute;
+  inset: 13px;
+  border: 1px dashed color-mix(in srgb, var(--weapon-light) 64%, transparent);
+  border-radius: 50%;
+  animation: astra-bot-weapon-swirl 1.05s linear both;
+}
+
 .astra-bot__weapon--ghost .astra-bot__weapon-ring {
-  left: 50%;
-  top: 43%;
+  left: calc(50% + var(--weapon-dx, 0px));
+  top: calc(43% + var(--weapon-dy, 0px));
   width: 104px;
   height: 104px;
   margin: -52px 0 0 -52px;
@@ -2528,10 +2693,6 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   border-radius: 50%;
   box-shadow: 0 0 20px var(--weapon-light);
   animation: astra-bot-weapon-ghost 1.05s steps(2, end) both;
-}
-
-.astra-bot[data-weapon-kind='ghost'] .astra-bot__holo {
-  animation: astra-bot-holo-lines 1.05s steps(1, end) both;
 }
 
 .astra-bot__weapon--drone .astra-bot__weapon-missiles {
@@ -2555,11 +2716,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation: astra-bot-weapon-drone 1.05s ease-out both;
 }
 
-.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(1) { --dx: 44px; --dy: -30px; }
-.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(2) { --dx: 56px; --dy: -6px; }
-.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(3) { --dx: 50px; --dy: 20px; }
-.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(4) { --dx: 20px; --dy: 38px; }
-.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(5) { --dx: -10px; --dy: 36px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(1) { --drone-dx: 12px; --drone-dy: -10px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(2) { --drone-dx: 20px; --drone-dy: -2px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(3) { --drone-dx: 14px; --drone-dy: 16px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(4) { --drone-dx: -6px; --drone-dy: 12px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(5) { --drone-dx: -12px; --drone-dy: -8px; }
 
 .astra-bot__bubble {
   position: absolute;
@@ -2653,7 +2814,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   white-space: normal;
 }
 
-.astra-bot__bubble-action {
+.astra-bot__bubble-action,
+.astra-bot__bubble-volley {
   appearance: none;
   -webkit-appearance: none;
   align-self: flex-start;
@@ -2671,18 +2833,21 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
-.astra-bot__bubble-action:hover {
+.astra-bot__bubble-action:hover,
+.astra-bot__bubble-volley:hover {
   background: color-mix(in srgb, var(--astra-accent-bright) 16%, transparent);
   border-color: color-mix(in srgb, var(--astra-accent-bright) 38%, transparent);
   color: var(--dsw-alias-label-primary);
 }
 
-.astra-bot__bubble-action:focus-visible {
+.astra-bot__bubble-action:focus-visible,
+.astra-bot__bubble-volley:focus-visible {
   outline: 2px solid var(--astra-accent-bright);
   outline-offset: 2px;
 }
 
-.astra-bot__bubble-action[aria-pressed='true'] {
+.astra-bot__bubble-action[aria-pressed='true'],
+.astra-bot__bubble-volley[aria-pressed='true'] {
   color: var(--astra-accent-bright);
   border-color: color-mix(in srgb, var(--astra-accent-bright) 44%, transparent);
   background: color-mix(in srgb, var(--astra-accent-bright) 14%, transparent);
@@ -3275,6 +3440,33 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   100% { opacity: 0; transform: scale(2); }
 }
 
+@keyframes astra-bot-weapon-swirl {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes astra-bot-weapon-reticle {
+  0% { opacity: 0; transform: scale(1.5) rotate(-8deg); }
+  10% { opacity: 0.95; transform: scale(1) rotate(0deg); }
+  24% { opacity: 0.75; transform: scale(1) rotate(0deg); }
+  38% { opacity: 0.3; transform: scale(0.76) rotate(16deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(40deg); }
+}
+
+@keyframes astra-bot-weapon-impact {
+  0% { opacity: 0; transform: scale(0.2) rotate(0deg); }
+  12% { opacity: 1; transform: scale(1.12) rotate(10deg); }
+  30% { opacity: 0.88; transform: scale(0.95) rotate(18deg); }
+  100% { opacity: 0; transform: scale(1.65) rotate(38deg); }
+}
+
+@keyframes astra-bot-weapon-shard {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  12% { opacity: 1; }
+  60% { opacity: 0.8; }
+  100% { opacity: 0; transform: translate(var(--shard-x, 40px), var(--shard-y, -20px)) scale(0.6); }
+}
+
 @keyframes astra-bot-weapon-beam {
   0% { opacity: 0; transform: rotate(var(--weapon-aim, 205deg)) scaleX(0.05); }
   10% { opacity: 1; transform: rotate(var(--weapon-aim, 205deg)) scaleX(1.05); }
@@ -3289,17 +3481,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 @keyframes astra-bot-weapon-missile {
-  0% { opacity: 0; transform: rotate(var(--missile-angle, 205deg)) translateX(0) scaleX(0.3); }
+  0% { opacity: 0; transform: rotate(calc(var(--weapon-aim, 205deg) + var(--missile-delta, 0deg))) translateX(0) scaleX(0.3); }
   15% { opacity: 1; }
   65% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(var(--missile-angle, 205deg)) translateX(152px) scaleX(1); }
+  100% { opacity: 0; transform: rotate(calc(var(--weapon-aim, 205deg) + var(--missile-delta, 0deg))) translateX(var(--weapon-dist, 152px)) scaleX(1); }
 }
 
 @keyframes astra-bot-weapon-burst {
-  0% { opacity: 0; transform: scale(0.15); }
-  15% { opacity: 1; transform: scale(1); }
-  45% { opacity: 0.85; transform: scale(1.35); }
-  100% { opacity: 0; transform: scale(2.2); }
+  0% { opacity: 0; transform: translate(var(--weapon-ndx, 0px), var(--weapon-ndy, 0px)) scale(0.15); }
+  26% { opacity: 1; transform: translate(0, 0) scale(0.55); }
+  42% { opacity: 1; transform: translate(0, 0) scale(1); }
+  60% { opacity: 0.85; transform: translate(0, 0) scale(1.35); }
+  100% { opacity: 0; transform: translate(0, 0) scale(2.2); }
 }
 
 @keyframes astra-bot-weapon-burst-ring {
@@ -3316,11 +3509,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 @keyframes astra-bot-weapon-void {
-  0% { opacity: 0; transform: scale(0.1) rotate(0deg); }
-  16% { opacity: 1; transform: scale(0.7) rotate(120deg); }
-  42% { opacity: 1; transform: scale(1.05) rotate(260deg); }
-  70% { opacity: 1; transform: scale(1.15) rotate(360deg); }
-  100% { opacity: 0; transform: scale(0.05) rotate(520deg); }
+  0% { opacity: 0; transform: translate(var(--weapon-ndx, 0px), var(--weapon-ndy, 0px)) scale(0.1) rotate(0deg); }
+  20% { opacity: 1; transform: translate(0, 0) scale(0.7) rotate(120deg); }
+  42% { opacity: 1; transform: translate(0, 0) scale(1.05) rotate(260deg); }
+  70% { opacity: 1; transform: translate(0, 0) scale(1.15) rotate(360deg); }
+  100% { opacity: 0; transform: translate(0, 0) scale(0.05) rotate(520deg); }
 }
 
 @keyframes astra-bot-weapon-ward {
@@ -3344,7 +3537,13 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
   15% { opacity: 1; }
   60% { opacity: 0.9; }
-  100% { opacity: 0; transform: translate(var(--dx, 40px), var(--dy, -20px)) scale(1); }
+  100% {
+    opacity: 0;
+    transform: translate(
+      calc(var(--weapon-dx, 40px) + var(--drone-dx, 0px)),
+      calc(var(--weapon-dy, -20px) + var(--drone-dy, 0px))
+    ) scale(1);
+  }
 }
 
 @keyframes astra-bot-glitch {
@@ -3909,6 +4108,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const [boredSpot, setBoredSpot] = React.useState(null)
       const [travel, setTravel] = React.useState(null)
       const [weapon, setWeapon] = React.useState(null)
+      const [volleyTick, setVolleyTick] = React.useState(0)
       const [burst, setBurst] = React.useState(null)
       const [emote, setEmote] = React.useState(null)
       const [waking, setWaking] = React.useState(false)
@@ -3935,9 +4135,39 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         botStopShowcase: 'Stop combo show',
         botSound: 'Sound effects',
         botMute: 'Mute sound',
-        botUnmute: 'Enable sound'
+        botUnmute: 'Enable sound',
+        botVolley: 'Fire the armory'
       }
       const translate = typeof t === 'function' ? t : key => fallback[key] || key
+
+      const aimWeapon = spec => {
+        let dx = -180
+        let dy = -120
+        const root = rootRef.current
+        if (root !== null) {
+          const rect = root.getBoundingClientRect()
+          const cx = rect.left + rect.width / 2
+          const cy = rect.top + rect.height / 2
+          const tx = window.innerWidth * (0.1 + Math.random() * 0.72)
+          const ty = window.innerHeight * (0.08 + Math.random() * 0.42)
+          dx = Math.round(tx - cx)
+          dy = Math.round(ty - cy)
+          if (Math.hypot(dx, dy) < 160) {
+            dx = -180
+            dy = -110
+          }
+        }
+        const dist = Math.max(120, Math.round(Math.hypot(dx, dy)))
+        return {
+          ...spec,
+          dx,
+          dy,
+          ndx: -dx,
+          ndy: -dy,
+          dist,
+          angle: Math.round(Math.atan2(dy, dx) * 180 / Math.PI * 10) / 10
+        }
+      }
 
       React.useEffect(() => {
         setSoundOn(astraSound.isEnabled())
@@ -4077,7 +4307,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             }
             const spec = pool[index]
             index += 1
-            setWeapon(spec)
+            setWeapon(aimWeapon(spec))
             if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
             weaponTimer.current = setTimeout(() => {
               weaponTimer.current = 0
@@ -4469,6 +4699,38 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         return undefined
       }, [botSpot, reducedMotion])
 
+      React.useEffect(() => {
+        if (volleyTick === 0 || reducedMotion) return undefined
+        let cancelled = false
+        let timer = 0
+        let index = 0
+        const pool = BOT_ARSENAL.slice().sort(() => Math.random() - 0.5).slice(0, 5)
+        const step = () => {
+          if (cancelled) return
+          if (index >= pool.length) {
+            setWeapon(null)
+            return
+          }
+          const spec = pool[index]
+          index += 1
+          setWeapon(aimWeapon(spec))
+          astraSound.play(BOT_WEAPON_CUES[spec.kind] || 'weaponBurst', 0.72)
+          if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
+          weaponTimer.current = setTimeout(() => {
+            weaponTimer.current = 0
+            if (!cancelled) setWeapon(null)
+          }, spec.ms)
+          timer = setTimeout(step, spec.ms + 160)
+        }
+        step()
+        return () => {
+          cancelled = true
+          clearTimeout(timer)
+          if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
+          setWeapon(null)
+        }
+      }, [volleyTick, reducedMotion])
+
       return h(
         'div',
         {
@@ -4512,7 +4774,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             className: 'astra-bot__weapon astra-bot__weapon--' + weapon.kind,
             style: {
               '--weapon-hue': String(weapon.hue),
-              '--weapon-aim': (weapon.aim || 205) + 'deg'
+              '--weapon-aim': (weapon.angle === undefined ? 205 : weapon.angle) + 'deg',
+              '--weapon-dx': (weapon.dx || 0) + 'px',
+              '--weapon-dy': (weapon.dy || 0) + 'px',
+              '--weapon-ndx': (weapon.ndx || 0) + 'px',
+              '--weapon-ndy': (weapon.ndy || 0) + 'px',
+              '--weapon-dist': (weapon.dist || 176) + 'px'
             },
             'aria-hidden': 'true'
           },
@@ -4525,6 +4792,20 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             'span',
             { className: 'astra-bot__weapon-missiles' },
             h('i'), h('i'), h('i'), h('i'), h('i')
+          ),
+          h('span', { className: 'astra-bot__weapon-reticle' }),
+          h('span', { className: 'astra-bot__weapon-impact' }),
+          h(
+            'span',
+            { className: 'astra-bot__weapon-shards' },
+            [[52, 0], [26, 45], [-26, 45], [-52, 0], [-26, -45], [26, -45]].map((point, index) => h('i', {
+              key: index,
+              style: {
+                '--shard-x': point[0] + 'px',
+                '--shard-y': point[1] + 'px',
+                '--shard-delay': (index * 28) + 'ms'
+              }
+            }))
           )
         ),
         burst === null ? null : h(
@@ -4654,6 +4935,26 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
               }
             },
             translate(showcase ? 'botStopShowcase' : 'botHint')
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'astra-bot__bubble-volley',
+              onClick: event => {
+                event.stopPropagation()
+                setOpen(false)
+                setHopping(false)
+                if (showcase) {
+                  astraSound.play('showcaseStop')
+                  setShowcase(false)
+                  setAction('none')
+                }
+                setVolleyTick(tick => tick + 1)
+                if (typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+              }
+            },
+            translate('botVolley')
           )
         )
       )
