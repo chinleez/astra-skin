@@ -17,8 +17,8 @@
       ['escort', '陨石带护航', 11, 'combat'],
       ['salvo', '舰炮试射', 7, 'combat'],
       ['battle', '双舰交锋', 9, 'combat'],
-      ['whale', '发光太空鲸', 11, 'life'],
-      ['jelly', '星云水母', 10, 'life'],
+      ['echo', '深空回响', 11, 'anomaly'],
+      ['veil', '幽光星云', 10, 'anomaly'],
       ['swarm', '机械生命群', 8, 'life'],
       ['bloom', '能量生物', 9, 'life'],
       ['wreck', '漂流残骸', 9, 'discovery'],
@@ -296,41 +296,46 @@
           }
           break
         }
-        case 'whale': {
-          const sx = -127 + 253*p, sy = 13*cos(phase)
-          ctx.save(); ctx.translate(sx,sy); ctx.rotate(.18*sin(phase))
-          const wag = 16*sin(time*2)
-          const skin = ctx.createLinearGradient(0,-18,0,19)
-          skin.addColorStop(0,ice); skin.addColorStop(.5,'#16447a'); skin.addColorStop(1,violet)
-          ctx.beginPath(); ctx.moveTo(-61,wag)
-          ctx.bezierCurveTo(-14,wag,1,-27,45,-11)
-          ctx.bezierCurveTo(76,6,32,30,-16,10)
-          ctx.quadraticCurveTo(-42,wag+3,-61,wag+2)
-          ctx.quadraticCurveTo(-77,wag+17,-90,wag+12)
-          ctx.lineTo(-71,wag); ctx.lineTo(-87,wag-19); ctx.closePath()
-          paint(skin,.92); paint(ice,.7,.85)
-          ctx.beginPath(); ctx.moveTo(20,6); ctx.quadraticCurveTo(5,34+wag,-19,33+wag); ctx.lineTo(3,6)
-          paint(skin,.84); halo(39,0,4,mint)
-          for (let i=0;i<22;i++) halo(30-i*4,4*sin(i*.4+time)+wag*(i/22)**2,1.8,mint,.76)
-          for (let i=0;i<9;i++) {
-            const q=ramp(peak+i*.012,.83+i*.012)
-            halo(24-q*(18+i*4),-12-q*(36+i*3),3,ice,sin(q*PI))
+        case 'echo': {
+          // The moving gap in the dust is the only trace of the passing mass.
+          const sx = 420*(p-peak)
+          for (let i=0; i<180; i++) {
+            const u = i*2.39996, x = 118*sin(u), y = 58*sin(31*u)+12*cos(5*u)
+            const axis = y + .23*x - 10*sin(x*.028-time*.75)
+            const pressure = Math.exp(-(((x-sx)/65)**2 + (axis/32)**2))
+            const push = 44*pressure*Math.tanh(axis/7)
+            oval(x+push*.23, y+push, .4+i%4*.16, .55, i%9 ? ice : gold, .24+.55*pressure)
+          }
+          for (let i=0; i<12; i++) {
+            const x = -99+i*18
+            const wave = Math.exp(-(((x-sx)/56)**2))
+            const y = 9*sin(i*.6-time*.72)-.23*x
+            for (const sign of [-1,1]) halo(x,y+sign*(9+28*wave),28,i%3 ? '#368ed4' : violet,.055+.12*wave)
+          }
+          const light = 1-ease(.29,.48)+ease(.62,.84)
+          halo(0,0,37,ice,.38*light)
+          halo(0,0,6,gold,light)
+          break
+        }
+        case 'veil': {
+          const drift = -48+115*p, breath = .5+.5*cos((p-peak)*tau*3)
+          const spread = ease(0,.45)*(1-ease(.64,1))
+          ctx.save(); ctx.translate(drift,12-32*p); ctx.rotate(-.32)
+          for (let i=0; i<32; i++) {
+            const a = i*2.4, color = i%3 ? violet : ice
+            const x = cos(a)*37+9*sin(time*.6+a), y = sin(a)*22*spread
+            const strength = .5+.5*cos(time*1.8+a)
+            halo(x,y,18+14*strength,color,.05+.06*breath)
+            halo(x,y,1.5+strength*2,color,.22+.65*strength)
+            ctx.beginPath(); ctx.moveTo(x,y)
+            for (let k=1; k<=24; k++) {
+              const q = k/24
+              const bend = sin(6*q-time+a*.2)*18 + sin(11*q+a)*6
+              ctx.lineTo(x-q*(74+32*cos(a)),y+q*(bend+19*sin(a)))
+            }
+            paint(color,.06+.22*strength*spread,.55)
           }
           ctx.restore(); break
-        }
-        case 'jelly': {
-          for (let i=0; i<3; i++) {
-            const sx = (i-1)*71+8*sin(time+i), sy=37-p*99+12*sin(time*2+i)
-            const r=20+5*sin(time*2+i)+9*flash, color = [ice,violet,mint][i]
-            for (let j=-3; j<=3; j++) {
-              ctx.beginPath(); ctx.moveTo(sx+j*4,sy)
-              for (let k=1; k<=20; k++) ctx.lineTo(sx+j*4+sin(time*3-k*.4+j*.36)*k*.56,sy+k*(3-.31*Math.abs(j)))
-              paint(color,.63,1)
-            }
-            oval(sx,sy,r,23,color,.46,0,0,PI,tau); oval(sx,sy,r,4,color,.78,1)
-            halo(sx,sy-8,18,color,.9)
-          }
-          break
         }
         case 'swarm': {
           const lock = ease(.18,.49)*(1-ease(.65,.93))

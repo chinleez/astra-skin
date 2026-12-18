@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 const source = ['events','expedition'].map(file => readFileSync(new URL(`../src/${file}.js`, import.meta.url), 'utf8')).join('\n')
-function fixture() {
+function fixture(gpu = null, fleet = () => {}) {
   const doc = Object.assign(new EventTarget(), { hidden: false, body: { hasAttribute: () => true } })
   const win = Object.assign(new EventTarget(), {innerWidth: 1920, innerHeight: 1000})
   const listeners = [], frames = new Map(), scenes = [], cues = []
@@ -18,10 +18,27 @@ function fixture() {
   const mission = {current: {onScene: e => scenes.push(e)}}
   const sound = {scene: name => {cues.push(name);return () => cues.push('stop')}, play: name => { cues.push(name); return () => cues.push('cancel') }}
   const api = new Function('window','document','React','requestAnimationFrame','cancelAnimationFrame','astraSound','createDeepSky','drawFleet','performance','drawWeaponShot',source + '\nconst BOT_WEAPON_CUES={beam:"beamImpact"},h=()=>{}; drawEncounter = () => {}; return { encounterDeck, encounterLayout, useExpedition, AstraShot }')(
-    win,doc,React, f => {frames.set(++count,f);return count}, id=>frames.delete(id),sound,()=>null,()=>{}, {now:()=>time},()=>{})
+    win,doc,React, f => {frames.set(++count,f);return count}, id=>frames.delete(id),sound,()=>gpu,fleet, {now:()=>time},()=>{})
   const tick = ms => { time += ms; for(const [id,f] of [...frames]) {frames.delete(id);f(time)} }
-  return {api,mission,win,doc,background,frames,tick,scenes,cues,cleanup:()=>listeners.forEach(fn=>fn?.())}
+  return {api,mission,win,doc,background,frames,tick,scenes,cues,ctx,cleanup:()=>listeners.forEach(fn=>fn?.())}
 }
+test('idle sky decouples from foreground traffic and empty frames stay clean', () => {
+  let skies=0, traffic=0, clears=0
+  const gpu = {draw(){ skies++; return true }, dispose(){}}
+  const {api,mission,win,ctx,tick,cleanup} = fixture(gpu, () => ++traffic <= 2)
+  ctx.clearRect = () => clears++
+  win.innerHeight = 1080
+  api.useExpedition({state:'idle', fleet:true, mission})
+  for(let i=0; i<3900; i++) tick(1000/60)
+  assert.equal(traffic,1950)
+  assert.equal(skies,650)
+  assert.equal(clears,2)
+  const move = Object.assign(new Event('pointermove'), {clientX: 0, clientY: 0})
+  win.dispatchEvent(move)
+  for(let i=0; i<12; i++) tick(1000/60)
+  assert.equal(skies,656)
+  cleanup()
+})
 test('encounters rotate without repeats and stay inside the viewport', () => {
   const {api} = fixture()
   const draw = api.encounterDeck(()=>.4)

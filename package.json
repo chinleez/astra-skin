@@ -1,6 +1,6 @@
 {
   "name": "@local/astra-skin",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Astra Terminal: a sci-fi skin for DeepSeek Harness with an animated holographic corner robot and synthesized sound effects.",
   "type": "module",

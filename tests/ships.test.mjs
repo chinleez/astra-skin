@@ -56,22 +56,59 @@ test('fleet stays in side lanes and reports each primary vessel at most once per
         assert.ok(x < .31*w || x > .69*w)
         assert.ok(ctx.moves.some(([a,b]) => a === x && b === y))
       })
-      if (!time && w === 1920) assert.deepEqual(reports,new Set(all))
-      assert.ok(reports.size > 0)
+      if (w < 560 || h < 350) assert.equal(reports.size, 0)
       assert.equal(ctx.stack.length,0)
       assert.equal(ctx.globalAlpha,.87)
     }
   }
 })
 
+test('right lane approaches, passes and recedes with empty intervals between flights', () => {
+  const seen = new Set()
+  const sample = t => {
+    const ctx = context(), right = []
+    drawFleet(ctx,1920,1080,t,1,(id,x,y,pass) => {
+      seen.add(id)
+      if (x > 960) right.push(pass)
+    })
+    assert.ok(right.length <= 1)
+    if (!right.length) assert.ok(ctx.moves.every(([x]) => x < 960))
+    return right[0]
+  }
+  for (const [start, duration] of [[0,10],[17,5],[30,12],[48,8]]) {
+    const [a,b,c] = [.1,.5,.9].map(p => sample(start+duration*p))
+    assert.ok(b.length > 4*Math.max(a.length,c.length))
+    assert.ok(b.alpha > 2*Math.max(a.alpha,c.alpha))
+    assert.notEqual(b.reverse,sample(start+duration*.5+65).reverse)
+    for (let gap=0;gap<6;gap++) assert.equal(sample(start+duration+gap),undefined)
+  }
+  for (const [start, duration] of [[8,10],[24,6],[39,11]]) {
+    const leftAt = t => {
+      const ctx = context(), left = []
+      drawFleet(ctx,1920,1080,t,1,(id,x,y,pass) => {
+        seen.add(id)
+        if (x < 960) left.push(pass)
+      })
+      assert.ok(left.length <= 1)
+      return left[0]
+    }
+    const [a,b,c] = [.1,.5,.9].map(p => leftAt(start+duration*p))
+    assert.ok(b.length > 4*Math.max(a.length,c.length))
+    assert.ok(b.alpha > 2*Math.max(a.alpha,c.alpha))
+    for (let gap=0;gap<6;gap++) assert.equal(leftAt(start+duration+gap),undefined)
+  }
+  assert.deepEqual(seen,new Set(all))
+})
+
 test('low quality cuts draw calls and narrow views avoid capital ships', () => {
   const rich = context(), cheap = context(), small = context()
-  drawFleet(rich,1680,940,0,1)
-  drawFleet(cheap,1680,940,0,0)
-  drawFleet(small,340,570,0,1)
+  const closestApproach = 41
+  drawFleet(rich,1680,940,closestApproach,1)
+  drawFleet(cheap,1680,940,closestApproach,0)
+  drawFleet(small,340,570,closestApproach,1)
   assert.ok(cheap.paths.length < rich.paths.length/2)
   assert.ok(small.paths.length < cheap.paths.length)
-  assert.ok(rich.moves.length > all.length)
+  assert.ok(rich.moves.length > cheap.moves.length)
 })
 
 test('zero-sized frames, nonfinite input and unknown models are skipped', () => {

@@ -48,6 +48,7 @@ function frame(event, p, size = 270) {
 }
 
 assert.equal(events.length, 24)
+assert.deepEqual(events.filter(e => ['echo','veil'].includes(e.id)).map(e => e.name), ['深空回响','幽光星云'])
 assert.equal(new Set(events.map(e => e.id)).size, 24)
 assert.equal(new Set(events.map(e => e.name)).size, 24)
 assert.equal(new Set(events.map(e => e.kind)).size, 6)

@@ -234,6 +234,35 @@
       astraShipyard(ctx,id,x,y,size,heading,bank,time)
     }
 
+    // A shared schedule leaves real gaps even with escorts and station traffic.
+    const leftPasses = [
+      { id:'carrier', start:8, duration:10, level:.20, size:98 },
+      { id:'scout', start:24, duration:6, level:.54, size:42 },
+      { id:'ark', start:39, duration:11, level:.72, size:72 }
+    ]
+    const rightPasses = [
+      { id:'flagship', start:0, duration:10, level:.64, size:148 },
+      { id:'fighter', start:17, duration:5, level:.76, size:46 },
+      { id:'station', start:30, duration:12, level:.79, size:113 },
+      { id:'cruiser', start:48, duration:8, level:.69, size:106 }
+    ]
+    function fleetPass(passes, time, detailed) {
+      const cycle = Math.floor(time / 65)
+      const t = time - cycle*65
+      const pass = passes.find(item => t >= item.start && t < item.start + item.duration)
+      if (!pass) return null
+      const phase = (t - pass.start)/pass.duration
+      const near = Math.sin(Math.PI*phase)**2
+      const depth = .09 + .91*near
+      const reverse = (cycle % 2 === 0) !== (pass.id === 'flagship')
+      // Apparent speed peaks at closest approach, together with scale and light.
+      const travel = phase - .68*Math.sin(2*Math.PI*phase)/(2*Math.PI)
+      const simple = !detailed && (pass.id === 'station' || pass.id === 'carrier')
+      return { id: simple ? 'scout' : pass.id, phase, near, reverse, u: reverse ? 1-travel : travel,
+        level: pass.level, length: (simple ? 48 : pass.size)*depth,
+        alpha: (.24 + .72*near)*Math.min(1, phase*9, (1-phase)*9) }
+    }
+
     function drawFleet(ctx, w, h, time, quality, report) {
       if (!(w > 0 && h > 0) || ![w,h,time].every(Number.isFinite)) return
       const detailed = quality > 0 && w >= 760 && h >= 460
@@ -241,24 +270,21 @@
       const left = Math.min(w*.24, 264 + span*.44)
       const right = w - span*.52
       const scale = Math.min(1,span/240)
-      const paint = (id, x, y, length, heading, bank, alpha) => {
+      const paint = (id, x, y, length, heading, bank, alpha, pass) => {
         ctx.save()
         ctx.globalAlpha *= alpha
         drawShip(ctx,id,x,y,length*scale,heading,bank,time)
         ctx.restore()
-        if (report) report(id,x,y)
+        if (report) report(id,x,y,pass)
       }
       // Each route stays in one flank. Phase wrapping happens only at zero opacity.
-      const lane = (id, anchor, level, period, offset, length, reverse, alpha) => {
-        const phase = ((time/period+offset)%1+1)%1
-        const u = reverse ? 1-phase : phase
+      const lane = (anchor, pass) => {
+        const {id, level, length, reverse, alpha, phase, u} = pass
         const x = anchor + span*(u-.5)*.65
         const y = h*level + span*Math.sin(u*Math.PI)*.16
         const heading = Math.atan2(.16*Math.PI*Math.cos(Math.PI*u),.65) + (reverse ? Math.PI : 0)
-        const bank = .43 + .37*Math.sin(time*.42 + offset*12)
-        const fade = Math.min(1, phase*8, (1-phase)*8)
-        if (fade < .01) return
-        paint(id,x,y,length,heading,bank,alpha*fade)
+        const bank = .28 + .54*Math.sin(phase*Math.PI*2)
+        paint(id,x,y,length,heading,bank,alpha,pass)
         if (detailed && (id === 'fighter' || id === 'carrier')) {
           // A pair of escorts peels off the deck and rejoins before the ship fades.
           const spread = Math.sin(phase*Math.PI)**2
@@ -267,7 +293,7 @@
             const dx = wing * (id === 'carrier' ? .05+spread*.59 : -.9)
             const dy = side*wing*(id === 'carrier' ? .12+spread*.36 : .68)
             ctx.save()
-            ctx.globalAlpha *= alpha*fade*spread
+            ctx.globalAlpha *= alpha*spread
             drawShip(ctx,'fighter',x+dx*Math.cos(heading)-dy*Math.sin(heading),
               y+dx*Math.sin(heading)+dy*Math.cos(heading),wing*(id === 'carrier' ? .2 : .68),
               heading+side*.24*Math.sin(phase*2*Math.PI),bank*side,time)
@@ -275,19 +301,25 @@
           }
         }
       }
-      lane('fighter',right,.68,8,.18,32,true,.92)
-      lane('ark',left,.72,35,.52,74,false,.75)
       if (w < 560 || h < 350) return
-      lane('flagship',right,.56,44,.62,136,false,.89)
-      if (!detailed) return
-      lane('carrier',left,.19,38,.34,122,true,.83)
-      lane('cruiser',right,.88,24,.83,84,true,.74)
-      lane('scout',left,.57,11,.71,46,false,.7)
-      const sx = right + span*.18*Math.sin(time*.048)
-      const sy = h*.82 + span*.035*Math.cos(time*.22)
-      paint('station',sx,sy,91,-.28,.9+.1*Math.sin(time*.22),.78)
+      const inbound = fleetPass(leftPasses,time,detailed)
+      const leftVisible = !!inbound && inbound.alpha >= .01
+      if (leftVisible) lane(left,inbound)
+      const pass = fleetPass(rightPasses,time,detailed)
+      if (!pass || pass.alpha < .01) return leftVisible
+      if (pass.id !== 'station') {
+        lane(right,pass)
+        return true
+      }
+      const sx = right + span*.4*(pass.u-.5)
+      const sy = h*pass.level + span*.035*Math.cos(time*.22)
+      paint('station',sx,sy,pass.length,-.28,.9+.1*Math.sin(time*.22),pass.alpha,pass)
       const orbit = time*.37
-      const radius = scale*(46 + 25*Math.sin(time*.16))
+      const radius = scale*pass.length*.69
+      ctx.save()
+      ctx.globalAlpha *= pass.alpha
       drawShip(ctx,'fighter',sx + radius*Math.cos(orbit),sy + radius*.46*Math.sin(orbit),
-        scale*16,Math.atan2(.46*Math.cos(orbit),-Math.sin(orbit)),.48,time)
+        scale*pass.length*.16,Math.atan2(.46*Math.cos(orbit),-Math.sin(orbit)),.48,time)
+      ctx.restore()
+      return true
     }

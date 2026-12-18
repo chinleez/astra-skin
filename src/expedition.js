@@ -47,6 +47,7 @@ function useExpedition({ reducedMotion, state, fleet, mission }) {
     let frame = 0, last = null, time = 0, deadline = 4, flybyAt = 6
     let width = 0, height = 0, density = 0
     let gpu = null, tried = false, cost = 0, slow = 0
+    let skyAt = -Infinity, dirty = false
     let tx = 0, ty = 0, px = 0, py = 0
     const lowPower = (navigator.hardwareConcurrency || 8) < 5
     let economy = lowPower
@@ -82,17 +83,20 @@ function useExpedition({ reducedMotion, state, fleet, mission }) {
       return true
     }
     latest.current.api = { start, end }
-    const report = (id, x, y) => {
+    const report = (id, x, y, pass) => {
+      if (!pass || pass.phase < .36 || pass.phase > .46) return
       if (time < flybyAt || active || latest.current.blocked || latest.current.fleet || id === 'station') return
       if (x < 0 || x > width || y < 0 || y > height) return
-      astraSound.scene('flyby', x < width / 2 ? -.82 : .82, id === 'fighter' ? .52 : .83, 2.2)
+      astraSound.scene('flyby', pass.reverse ? .82 : -.82, id === 'fighter' ? .52 : .68, 2.2)
       flybyAt = time + 13 + Math.random() * 12
     }
     const draw = now => {
       if (document.hidden) return
       frame = requestAnimationFrame(draw)
       const dt = last === null ? 0 : now - last
-      if (last !== null && dt < (economy ? 64 : 32)) return
+      const moving = Math.abs(tx-px) + Math.abs(ty-py) > .015
+      const interval = !active && !moving && window.innerWidth < 1360 ? 200 : economy ? 64 : 32
+      if (last !== null && dt < interval) return
       last = now
       time += dt / 1000
       const started = performance.now()
@@ -103,6 +107,7 @@ function useExpedition({ reducedMotion, state, fleet, mission }) {
       if (w !== width || h !== height || ratio !== density) {
         if (!width) setReady(true)
         width = w; height = h; density = ratio
+        skyAt = -Infinity
         surface.width = Math.ceil(w * ratio); surface.height = Math.ceil(h * ratio)
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
       }
@@ -114,17 +119,24 @@ function useExpedition({ reducedMotion, state, fleet, mission }) {
         try { gpu = createDeepSky(background) } catch { resetSky() }
       }
       if (wide && dark && gpu) {
-        try {
-          if (gpu.draw(w, h, time, px, py, economy ? 0 : 1)) background.hidden = false
-          else resetSky()
-        } catch { resetSky() }
-      } else background.hidden = true
-      ctx.clearRect(0, 0, w, h)
-      ctx.save()
-      ctx.translate(px * 10, py * 6)
-      ctx.globalAlpha = state === 'waiting' ? .3 : dark ? .85 : .68
-      if (wide && !(active?.manual && w < 1536)) drawFleet(ctx, w, h, time, economy ? 0 : 1, report)
-      ctx.restore()
+        if (background.hidden || moving || now - skyAt >= (economy ? 145 : 95)) {
+          skyAt = now
+          try {
+            if (gpu.draw(w, h, time, px, py, economy ? 0 : 1)) {
+              if (background.hidden) background.hidden = false
+            } else resetSky()
+          } catch { resetSky() }
+        }
+      } else if (!background.hidden) background.hidden = true
+      if (dirty) ctx.clearRect(0, 0, w, h)
+      dirty = false
+      if (wide && !(active?.manual && w < 1536)) {
+        ctx.save()
+        ctx.translate(px * 10, py * 6)
+        ctx.globalAlpha = state === 'waiting' ? .3 : dark ? .85 : .68
+        dirty = drawFleet(ctx, w, h, time, economy ? 0 : 1, report)
+        ctx.restore()
+      }
       const auto = !fleet && state !== 'waiting' && w >= 1536 && h >= 540
       if (active && (blocked || (!active.manual && !auto))) end()
       if (!active && !blocked && auto && time >= deadline) start(false)
@@ -139,12 +151,13 @@ function useExpedition({ reducedMotion, state, fleet, mission }) {
             onScene({ event, ...pos, manual, peak: true })
           }
           ctx.save()
+          dirty = true
           drawEncounter(ctx, event, pos.x, pos.y, pos.size, p, time)
           ctx.restore()
         }
       }
       cost = .92 * cost + .08 * (performance.now() - started)
-      slow = cost > 12 || dt > 60 ? slow + 1 : 0
+      slow = cost > 12 || dt > interval + 28 ? slow + 1 : 0
       if (slow > 12) economy = true
     }
     const visibility = () => {

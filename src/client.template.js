@@ -1400,23 +1400,6 @@ window.__ModuleLoader__.load({
       const loop = (tag, attrs) => moving ? `<${tag} ${attrs} repeatCount="indefinite"/>` : ''
       const spin = seconds => loop('animateTransform', `attributeName="transform" type="rotate" from="0" to="${Math.sign(seconds) * 360}" dur="${Math.abs(seconds)}s"`)
       const pulse = seconds => loop('animate', `attributeName="opacity" values=".32;1;.32" dur="${seconds}s"`)
-      // Local traffic stays in the illustrated margins. Heading follows the tangent.
-      const traffic = (path, seconds, offset, type) => {
-        if (!moving) return ''
-        const craft = type === 'freighter' ? `
-          <path fill="#7292b1" d="M-20-4H7L18 0 7 4H-20Z"/>
-          <path fill="#203445" stroke="#93bccf" stroke-width=".6" d="M-16-6h7V6h-7ZM-6-6h7V6h-7Z"/>
-          <path stroke="#ffc388" stroke-width="2" d="M-21-3v6M6 0h6"/>` : `
-          <path fill="#7794b2" d="M14 0-8-7-5-2-10 0-5 2-8 7Z"/>
-          <path fill="#d1faff" d="M14 0-6-2-2 0Z"/><path fill="#0a1e39" d="M14 0-6 2-2 0Z"/>`
-        const fleet = type === 'wing' ? [[0,0,.72],[-23,-13,.52],[-24,13,.52]] : [[0,0,1]]
-        return `<g stroke="none">${loop('animateMotion', `path="${path}" rotate="auto" dur="${seconds}s" begin="-${offset}s"`)}
-          ${loop('animate', `attributeName="opacity" values="0;.9;.9;0" keyTimes="0;.14;.86;1" dur="${seconds}s" begin="-${offset}s"`)}
-          ${fleet.map(([x,y,s]) => `<g transform="translate(${x} ${y}) scale(${s})">
-            <path fill="${type === 'freighter' ? '#ffbd75' : '#76e5ff'}" opacity=".48" d="M-69 0-7-1.6V1.6Z"/>
-            ${craft}<ellipse cx="${type === 'freighter' ? -22 : -9}" rx="4" ry="1.25" fill="#e8fdff">${pulse(.8)}</ellipse>
-          </g>`).join('')}</g>`
-      }
       const beacons = Array.from({length: 20}, (_, i) => {
         const x = 18 + i*193 % 360, y = 24 + i*i*43 % 427
         return `<g transform="translate(${x} ${y}) scale(${.32 + i%4*.19})" fill="${i%3 ? '#86cbff' : '#ffcb92'}" stroke="none">
@@ -1449,8 +1432,10 @@ window.__ModuleLoader__.load({
         </linearGradient>
       </defs>
       ${beacons}
-      ${traffic('M-40 158Q186 -14 460 182', 17, 6, 'wing')}
       <g transform="translate(200 232)" stroke="#74dafa" opacity="${opacity}">
+        <g transform="scale(.38)">
+          ${loop('animateTransform', 'attributeName="transform" type="scale" values=".2;.26;.6;.26;.2;.2" keyTimes="0;.1;.4;.7;.8;1" dur="90s" begin="-15s"')}
+          ${loop('animate', 'attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.1;.7;.8;1" dur="90s" begin="-15s"')}
         <circle r="196" fill="url(#air)" stroke="none">${pulse(7)}</circle>
         <circle r="149" stroke-opacity=".36" stroke-width=".7" stroke-dasharray="154 12 25 60">${spin(54)}</circle>
         <circle r="166" stroke-opacity=".39" stroke-width="4" stroke-dasharray=".75 13.74 1 13.5 1 13.5 1 102">${spin(-78)}</circle>
@@ -1479,16 +1464,12 @@ window.__ModuleLoader__.load({
           <path d="M-105 5A105 105 0 0 0-87 59" stroke="url(#dust)"/></g>
         <path d="M-85 69l-53 54h-41" stroke-width=".7" opacity=".55"/>
         <circle cx="-85" cy="69" r="2" fill="#ffcb85" stroke="none"/>
-      </g>
-      ${traffic('M430 300C320 448 116 450 -44 367', 23, 17, 'freighter')}
-      ${traffic('M-55 405Q198 330 443 116', 9, 2, 'interceptor')}`)
+        </g>
+      </g>`)
 
       const route = 'M36 337L97 312 160 218 235 239 302 139 355 111'
       const constellation = chartImage(400, 480, `
       <g transform="translate(400 0) scale(-1 1)">${beacons}</g>
-      ${traffic('M440 75Q268 48 -44 310', 12, 4, 'interceptor')}
-      ${traffic('M-45 396Q210 399 455 256', 16, 11, 'wing')}
-      ${traffic('M338 512Q185 247 344 -46', 29, 3, 'freighter')}
       <g stroke="#59bddd" stroke-width=".85">
         <path d="${route}M160 218L144 156 207 118 302 139M235 239L278 321 356 374" opacity=".48"/>
         <path d="${route}" pathLength="100" stroke="#a1f7ff" stroke-width="1.6" stroke-dasharray="7 93">
@@ -5149,6 +5130,13 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       const translate = typeof t === 'function' ? t : key => fallback[key] || key
       const watching = !!encounter && !typing && !launching && !showcase && !volleyTick && !crew.length
       const inFormation = crew.length > 0 || crewPhase !== 'idle'
+      const [hidden, setHidden] = React.useState(() => document.hidden)
+      React.useEffect(() => {
+        const sync = () => setHidden(document.hidden)
+        document.addEventListener('visibilitychange', sync)
+        sync()
+        return () => document.removeEventListener('visibilitychange', sync)
+      }, [])
       React.useLayoutEffect(() => {
         const bubble = bubbleRef.current
         const root = rootRef.current
@@ -5321,7 +5309,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
        * them (and the automatic combo loop); any pointer, key, wheel, touch or
        * scroll input wakes the navigator again immediately. */
       React.useEffect(() => {
-        if (reducedMotion) {
+        if (hidden || reducedMotion) {
           setCalm(false)
           return undefined
         }
@@ -5362,12 +5350,12 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           for (const name of events) window.removeEventListener(name, onInput, { capture: true })
           if (wakeRef.current === wake) wakeRef.current = null
         }
-      }, [reducedMotion, showcase])
+      }, [reducedMotion, showcase, hidden])
 
       /* Boredom escalates only while the calm spell is still on. A scene
          briefly releases the animated parts, then settles back into calm. */
       React.useEffect(() => {
-        if (watching || volleyTick || !calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
+        if (hidden || watching || volleyTick || !calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
             state === 'waiting' || state === 'done' || open || hovered) {
           setBoredom(null)
           setBoredSpot(null)
@@ -5450,7 +5438,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           setWeapon(null)
           setAction('none')
         }
-      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length, volleyTick, watching])
+      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -5501,7 +5489,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       }, [typingTick])
 
       React.useEffect(() => {
-        if (watching || volleyTick || reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
+        if (hidden || watching || volleyTick || reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
           setAction('none')
           return undefined
         }
@@ -5530,7 +5518,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length, volleyTick, watching])
+      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!watching || reducedMotion) return
@@ -5538,6 +5526,17 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           sky: ['telescope','stargaze'], anomaly: ['scan','glitch'],
           transit: ['glance','wave'], combat: ['power','ripple'],
           life: ['curious','love'], discovery: ['peek','holo']
+        }
+        if (encounter.event.id === 'echo' || encounter.event.id === 'veil') {
+          const moves = encounter.peak ? ['curious', 'glance'] : ['scan']
+          let timer
+          const step = () => {
+            const move = moves.shift()
+            setAction(move || 'none')
+            if (move) timer = setTimeout(step, BOT_ACTION_TIMES[move])
+          }
+          step()
+          return () => { clearTimeout(timer); setAction('none') }
         }
         const name = reactions[encounter.event.kind][encounter.peak ? 1 : 0]
         setAction(name)
@@ -5571,7 +5570,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       }, [typing, reducedMotion, showcase, launching, hopping, state])
 
       React.useEffect(() => {
-        if (!showcase || reducedMotion) return undefined
+        if (!showcase || reducedMotion || hidden) return undefined
         astraSound.play('showcaseStart')
         let comboIndex = 0
         let timer
@@ -5602,7 +5601,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [showcase, reducedMotion])
+      }, [showcase, reducedMotion, hidden])
 
       React.useEffect(() => {
         if (reducedMotion) {
@@ -5610,7 +5609,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           roamRef.current = { right: 10, bottom: 10 }
           return undefined
         }
-        if (watching || volleyTick || calm || hovered || open || showcase || typing || inFormation) return undefined
+        if (hidden || watching || volleyTick || calm || hovered || open || showcase || typing || inFormation) return undefined
         let timer
         const place = () => {
           const root = rootRef.current
@@ -5650,7 +5649,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           window.removeEventListener('resize', onResize)
         }
-      }, [reducedMotion, calm, hovered, open, showcase, typing, inFormation, volleyTick, watching])
+      }, [reducedMotion, calm, hovered, open, showcase, typing, inFormation, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!typing || reducedMotion) {
@@ -5837,7 +5836,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
 
       React.useEffect(() => {
         if (!volleyTick) return undefined
-        if (reducedMotion || showcase || typing || launching) {
+        if (hidden || reducedMotion || showcase || typing || launching) {
           setVolleyTick(0)
           return undefined
         }
@@ -5869,7 +5868,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
           setWeapon(null)
         }
-      }, [volleyTick, reducedMotion, showcase, typing, launching])
+      }, [volleyTick, reducedMotion, showcase, typing, launching, hidden])
 
       return h(
         'div',

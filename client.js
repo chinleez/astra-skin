@@ -850,8 +850,8 @@ window.__ModuleLoader__.load({
               escort:    [[440, 587], [1420, 185, -1250], [170, 1046]],
               salvo:     [[196, 294], [986, 230, 1175, 880], [110, 64]],
               battle:    [[-550, -320], [1180, 146, -900, 98], [-430, -136]],
-              whale:     [[146, 220], [165, 349, 247], [247, 130]],
-              jelly:     [[523, 587], [659, 880, 988], [784, 659]],
+              echo:      [[110, 83], [82, 55, 123], [98, 65]],
+              veil:      [[392, 440], [587, 659, 880], [494, 330]],
               swarm:     [[311, 370], [622, 932, 466, 784], [740, 494]],
               bloom:     [[392, 494], [523, 784, 988, 1175], [880, 1046]],
               wreck:     [[-300, -120], [155, 116, 311], [-660, -260]],
@@ -973,8 +973,9 @@ window.__ModuleLoader__.load({
                 } else {
                   score.forEach(([from, to, ...accents], i) => {
                     const at = [.12, .55, .84][i]
-                    const length = name === 'whale' ? 1.65 : name === 'beacon' ? .21 : .78
-                    voice(at, length, from, to, i === 1 ? .88 : .48, length > 1 ? .38 : .12)
+                    const subtle = name === 'echo' || name === 'veil'
+                    const length = subtle ? 1.65 : name === 'beacon' ? .21 : .78
+                    voice(at, length, from, to, (i === 1 ? .88 : .48) * (subtle ? .65 : 1), length > 1 ? .38 : .12)
                     accents.forEach((hz, j) => voice(at + (j+1)*.028, .36, hz, hz*(hz < 0 ? .2 : .96), .45))
                   })
                 }
@@ -1605,16 +1606,21 @@ window.__ModuleLoader__.load({
         uniform vec3 clock;
         varying vec2 uv;
         varying float feather;
+        varying float visibility;
         void main() {
-          float radius = min(dims.x*.055, dims.y*.116);
+          float phase = fract((clock.x + 15.) / 90.);
+          float approach = sin(min(phase / .8, 1.) * 3.14159265);
+          visibility = smoothstep(0., .10, phase) * (1.-smoothstep(.70, .80, phase));
+          float radius = min(dims.x*.055, dims.y*.116) * (.20 + .40*approach*approach);
           float anchor = mix(.055, .23, smoothstep(1.1, 1.76, dims.x / dims.y));
-          vec2 center = vec2(anchor,.61)*dims.xy + clock.yz*radius*.085;
+          vec2 center = vec2(anchor + .018*(phase-.4),.65 - .08*phase)*dims.xy + clock.yz*radius*.085;
           uv = point*2.22;
           feather = 1. / max(radius*dims.z,1.);
           gl_Position = vec4((center + uv*radius)/dims.xy*2.-1., 0., 1.);
         }`
       const systemFragment = common + `
         varying float feather;
+        varying float visibility;
         const vec3 sun = vec3(.32,.84,-.44);
         const vec3 ice = vec3(.23,.66,1.);
         const vec3 fire = vec3(1.,.69,.38);
@@ -1691,7 +1697,7 @@ window.__ModuleLoader__.load({
             }
           }
           float fade = smoothstep(2.,2.21,length(uv));
-          gl_FragColor = vec4(col,a) * (1.-fade);
+          gl_FragColor = vec4(col,a) * (1.-fade) * visibility;
         }`
 
       try {
@@ -1734,7 +1740,16 @@ window.__ModuleLoader__.load({
           background(w,h,scale,quality,time,px,py)
           gl.bindBuffer(gl.ARRAY_BUFFER, quad)
           gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+          // Match the two CSS windows. Avoid sampling turbulent noise behind opaque UI.
+          if (w >= 1360) {
+            const port = Math.ceil((w / 2 - 572) * scale) + 2
+            gl.enable(gl.SCISSOR_TEST)
+            gl.scissor(Math.floor(264 * scale) - 1, 0, port, Math.ceil((h - 76) * scale) + 1)
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+            gl.scissor(width - port, 0, port, Math.ceil(height * .46) + 1)
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+            gl.disable(gl.SCISSOR_TEST)
+          } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
           gl.enable(gl.BLEND)
           gl.blendFunc(gl.ONE, gl.ONE)
           particles(w,h,scale,quality,time,px,py)
@@ -1742,7 +1757,7 @@ window.__ModuleLoader__.load({
           gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
           const count = Math.min(quality ? 4400 : 1650, Math.ceil(w*h / (quality ? 510 : 1050)))
           gl.drawArrays(gl.POINTS, 0, count)
-          if (w >= 720 && w/h >= 1.1) {
+          if (w >= 720 && w/h >= 1.1 && (time + 15) % 90 < 72) {
             gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
             planet(w,h,scale,quality,time,px,py)
             gl.bindBuffer(gl.ARRAY_BUFFER, quad)
@@ -1993,6 +2008,35 @@ window.__ModuleLoader__.load({
           astraShipyard(ctx,id,x,y,size,heading,bank,time)
         }
 
+        // A shared schedule leaves real gaps even with escorts and station traffic.
+        const leftPasses = [
+          { id:'carrier', start:8, duration:10, level:.20, size:98 },
+          { id:'scout', start:24, duration:6, level:.54, size:42 },
+          { id:'ark', start:39, duration:11, level:.72, size:72 }
+        ]
+        const rightPasses = [
+          { id:'flagship', start:0, duration:10, level:.64, size:148 },
+          { id:'fighter', start:17, duration:5, level:.76, size:46 },
+          { id:'station', start:30, duration:12, level:.79, size:113 },
+          { id:'cruiser', start:48, duration:8, level:.69, size:106 }
+        ]
+        function fleetPass(passes, time, detailed) {
+          const cycle = Math.floor(time / 65)
+          const t = time - cycle*65
+          const pass = passes.find(item => t >= item.start && t < item.start + item.duration)
+          if (!pass) return null
+          const phase = (t - pass.start)/pass.duration
+          const near = Math.sin(Math.PI*phase)**2
+          const depth = .09 + .91*near
+          const reverse = (cycle % 2 === 0) !== (pass.id === 'flagship')
+          // Apparent speed peaks at closest approach, together with scale and light.
+          const travel = phase - .68*Math.sin(2*Math.PI*phase)/(2*Math.PI)
+          const simple = !detailed && (pass.id === 'station' || pass.id === 'carrier')
+          return { id: simple ? 'scout' : pass.id, phase, near, reverse, u: reverse ? 1-travel : travel,
+            level: pass.level, length: (simple ? 48 : pass.size)*depth,
+            alpha: (.24 + .72*near)*Math.min(1, phase*9, (1-phase)*9) }
+        }
+
         function drawFleet(ctx, w, h, time, quality, report) {
           if (!(w > 0 && h > 0) || ![w,h,time].every(Number.isFinite)) return
           const detailed = quality > 0 && w >= 760 && h >= 460
@@ -2000,24 +2044,21 @@ window.__ModuleLoader__.load({
           const left = Math.min(w*.24, 264 + span*.44)
           const right = w - span*.52
           const scale = Math.min(1,span/240)
-          const paint = (id, x, y, length, heading, bank, alpha) => {
+          const paint = (id, x, y, length, heading, bank, alpha, pass) => {
             ctx.save()
             ctx.globalAlpha *= alpha
             drawShip(ctx,id,x,y,length*scale,heading,bank,time)
             ctx.restore()
-            if (report) report(id,x,y)
+            if (report) report(id,x,y,pass)
           }
           // Each route stays in one flank. Phase wrapping happens only at zero opacity.
-          const lane = (id, anchor, level, period, offset, length, reverse, alpha) => {
-            const phase = ((time/period+offset)%1+1)%1
-            const u = reverse ? 1-phase : phase
+          const lane = (anchor, pass) => {
+            const {id, level, length, reverse, alpha, phase, u} = pass
             const x = anchor + span*(u-.5)*.65
             const y = h*level + span*Math.sin(u*Math.PI)*.16
             const heading = Math.atan2(.16*Math.PI*Math.cos(Math.PI*u),.65) + (reverse ? Math.PI : 0)
-            const bank = .43 + .37*Math.sin(time*.42 + offset*12)
-            const fade = Math.min(1, phase*8, (1-phase)*8)
-            if (fade < .01) return
-            paint(id,x,y,length,heading,bank,alpha*fade)
+            const bank = .28 + .54*Math.sin(phase*Math.PI*2)
+            paint(id,x,y,length,heading,bank,alpha,pass)
             if (detailed && (id === 'fighter' || id === 'carrier')) {
               // A pair of escorts peels off the deck and rejoins before the ship fades.
               const spread = Math.sin(phase*Math.PI)**2
@@ -2026,7 +2067,7 @@ window.__ModuleLoader__.load({
                 const dx = wing * (id === 'carrier' ? .05+spread*.59 : -.9)
                 const dy = side*wing*(id === 'carrier' ? .12+spread*.36 : .68)
                 ctx.save()
-                ctx.globalAlpha *= alpha*fade*spread
+                ctx.globalAlpha *= alpha*spread
                 drawShip(ctx,'fighter',x+dx*Math.cos(heading)-dy*Math.sin(heading),
                   y+dx*Math.sin(heading)+dy*Math.cos(heading),wing*(id === 'carrier' ? .2 : .68),
                   heading+side*.24*Math.sin(phase*2*Math.PI),bank*side,time)
@@ -2034,21 +2075,27 @@ window.__ModuleLoader__.load({
               }
             }
           }
-          lane('fighter',right,.68,8,.18,32,true,.92)
-          lane('ark',left,.72,35,.52,74,false,.75)
           if (w < 560 || h < 350) return
-          lane('flagship',right,.56,44,.62,136,false,.89)
-          if (!detailed) return
-          lane('carrier',left,.19,38,.34,122,true,.83)
-          lane('cruiser',right,.88,24,.83,84,true,.74)
-          lane('scout',left,.57,11,.71,46,false,.7)
-          const sx = right + span*.18*Math.sin(time*.048)
-          const sy = h*.82 + span*.035*Math.cos(time*.22)
-          paint('station',sx,sy,91,-.28,.9+.1*Math.sin(time*.22),.78)
+          const inbound = fleetPass(leftPasses,time,detailed)
+          const leftVisible = !!inbound && inbound.alpha >= .01
+          if (leftVisible) lane(left,inbound)
+          const pass = fleetPass(rightPasses,time,detailed)
+          if (!pass || pass.alpha < .01) return leftVisible
+          if (pass.id !== 'station') {
+            lane(right,pass)
+            return true
+          }
+          const sx = right + span*.4*(pass.u-.5)
+          const sy = h*pass.level + span*.035*Math.cos(time*.22)
+          paint('station',sx,sy,pass.length,-.28,.9+.1*Math.sin(time*.22),pass.alpha,pass)
           const orbit = time*.37
-          const radius = scale*(46 + 25*Math.sin(time*.16))
+          const radius = scale*pass.length*.69
+          ctx.save()
+          ctx.globalAlpha *= pass.alpha
           drawShip(ctx,'fighter',sx + radius*Math.cos(orbit),sy + radius*.46*Math.sin(orbit),
-            scale*16,Math.atan2(.46*Math.cos(orbit),-Math.sin(orbit)),.48,time)
+            scale*pass.length*.16,Math.atan2(.46*Math.cos(orbit),-Math.sin(orbit)),.48,time)
+          ctx.restore()
+          return true
         }
         // Seconds, then normalized cues for the scene director. Every encounter is
         // seekable: all geometry follows progress and time, even after a dropped frame.
@@ -2069,8 +2116,8 @@ window.__ModuleLoader__.load({
           ['escort', '陨石带护航', 11, 'combat'],
           ['salvo', '舰炮试射', 7, 'combat'],
           ['battle', '双舰交锋', 9, 'combat'],
-          ['whale', '发光太空鲸', 11, 'life'],
-          ['jelly', '星云水母', 10, 'life'],
+          ['echo', '深空回响', 11, 'anomaly'],
+          ['veil', '幽光星云', 10, 'anomaly'],
           ['swarm', '机械生命群', 8, 'life'],
           ['bloom', '能量生物', 9, 'life'],
           ['wreck', '漂流残骸', 9, 'discovery'],
@@ -2348,41 +2395,46 @@ window.__ModuleLoader__.load({
               }
               break
             }
-            case 'whale': {
-              const sx = -127 + 253*p, sy = 13*cos(phase)
-              ctx.save(); ctx.translate(sx,sy); ctx.rotate(.18*sin(phase))
-              const wag = 16*sin(time*2)
-              const skin = ctx.createLinearGradient(0,-18,0,19)
-              skin.addColorStop(0,ice); skin.addColorStop(.5,'#16447a'); skin.addColorStop(1,violet)
-              ctx.beginPath(); ctx.moveTo(-61,wag)
-              ctx.bezierCurveTo(-14,wag,1,-27,45,-11)
-              ctx.bezierCurveTo(76,6,32,30,-16,10)
-              ctx.quadraticCurveTo(-42,wag+3,-61,wag+2)
-              ctx.quadraticCurveTo(-77,wag+17,-90,wag+12)
-              ctx.lineTo(-71,wag); ctx.lineTo(-87,wag-19); ctx.closePath()
-              paint(skin,.92); paint(ice,.7,.85)
-              ctx.beginPath(); ctx.moveTo(20,6); ctx.quadraticCurveTo(5,34+wag,-19,33+wag); ctx.lineTo(3,6)
-              paint(skin,.84); halo(39,0,4,mint)
-              for (let i=0;i<22;i++) halo(30-i*4,4*sin(i*.4+time)+wag*(i/22)**2,1.8,mint,.76)
-              for (let i=0;i<9;i++) {
-                const q=ramp(peak+i*.012,.83+i*.012)
-                halo(24-q*(18+i*4),-12-q*(36+i*3),3,ice,sin(q*PI))
+            case 'echo': {
+              // The moving gap in the dust is the only trace of the passing mass.
+              const sx = 420*(p-peak)
+              for (let i=0; i<180; i++) {
+                const u = i*2.39996, x = 118*sin(u), y = 58*sin(31*u)+12*cos(5*u)
+                const axis = y + .23*x - 10*sin(x*.028-time*.75)
+                const pressure = Math.exp(-(((x-sx)/65)**2 + (axis/32)**2))
+                const push = 44*pressure*Math.tanh(axis/7)
+                oval(x+push*.23, y+push, .4+i%4*.16, .55, i%9 ? ice : gold, .24+.55*pressure)
+              }
+              for (let i=0; i<12; i++) {
+                const x = -99+i*18
+                const wave = Math.exp(-(((x-sx)/56)**2))
+                const y = 9*sin(i*.6-time*.72)-.23*x
+                for (const sign of [-1,1]) halo(x,y+sign*(9+28*wave),28,i%3 ? '#368ed4' : violet,.055+.12*wave)
+              }
+              const light = 1-ease(.29,.48)+ease(.62,.84)
+              halo(0,0,37,ice,.38*light)
+              halo(0,0,6,gold,light)
+              break
+            }
+            case 'veil': {
+              const drift = -48+115*p, breath = .5+.5*cos((p-peak)*tau*3)
+              const spread = ease(0,.45)*(1-ease(.64,1))
+              ctx.save(); ctx.translate(drift,12-32*p); ctx.rotate(-.32)
+              for (let i=0; i<32; i++) {
+                const a = i*2.4, color = i%3 ? violet : ice
+                const x = cos(a)*37+9*sin(time*.6+a), y = sin(a)*22*spread
+                const strength = .5+.5*cos(time*1.8+a)
+                halo(x,y,18+14*strength,color,.05+.06*breath)
+                halo(x,y,1.5+strength*2,color,.22+.65*strength)
+                ctx.beginPath(); ctx.moveTo(x,y)
+                for (let k=1; k<=24; k++) {
+                  const q = k/24
+                  const bend = sin(6*q-time+a*.2)*18 + sin(11*q+a)*6
+                  ctx.lineTo(x-q*(74+32*cos(a)),y+q*(bend+19*sin(a)))
+                }
+                paint(color,.06+.22*strength*spread,.55)
               }
               ctx.restore(); break
-            }
-            case 'jelly': {
-              for (let i=0; i<3; i++) {
-                const sx = (i-1)*71+8*sin(time+i), sy=37-p*99+12*sin(time*2+i)
-                const r=20+5*sin(time*2+i)+9*flash, color = [ice,violet,mint][i]
-                for (let j=-3; j<=3; j++) {
-                  ctx.beginPath(); ctx.moveTo(sx+j*4,sy)
-                  for (let k=1; k<=20; k++) ctx.lineTo(sx+j*4+sin(time*3-k*.4+j*.36)*k*.56,sy+k*(3-.31*Math.abs(j)))
-                  paint(color,.63,1)
-                }
-                oval(sx,sy,r,23,color,.46,0,0,PI,tau); oval(sx,sy,r,4,color,.78,1)
-                halo(sx,sy-8,18,color,.9)
-              }
-              break
             }
             case 'swarm': {
               const lock = ease(.18,.49)*(1-ease(.65,.93))
@@ -2787,6 +2839,7 @@ window.__ModuleLoader__.load({
         let frame = 0, last = null, time = 0, deadline = 4, flybyAt = 6
         let width = 0, height = 0, density = 0
         let gpu = null, tried = false, cost = 0, slow = 0
+        let skyAt = -Infinity, dirty = false
         let tx = 0, ty = 0, px = 0, py = 0
         const lowPower = (navigator.hardwareConcurrency || 8) < 5
         let economy = lowPower
@@ -2822,17 +2875,20 @@ window.__ModuleLoader__.load({
           return true
         }
         latest.current.api = { start, end }
-        const report = (id, x, y) => {
+        const report = (id, x, y, pass) => {
+          if (!pass || pass.phase < .36 || pass.phase > .46) return
           if (time < flybyAt || active || latest.current.blocked || latest.current.fleet || id === 'station') return
           if (x < 0 || x > width || y < 0 || y > height) return
-          astraSound.scene('flyby', x < width / 2 ? -.82 : .82, id === 'fighter' ? .52 : .83, 2.2)
+          astraSound.scene('flyby', pass.reverse ? .82 : -.82, id === 'fighter' ? .52 : .68, 2.2)
           flybyAt = time + 13 + Math.random() * 12
         }
         const draw = now => {
           if (document.hidden) return
           frame = requestAnimationFrame(draw)
           const dt = last === null ? 0 : now - last
-          if (last !== null && dt < (economy ? 64 : 32)) return
+          const moving = Math.abs(tx-px) + Math.abs(ty-py) > .015
+          const interval = !active && !moving && window.innerWidth < 1360 ? 200 : economy ? 64 : 32
+          if (last !== null && dt < interval) return
           last = now
           time += dt / 1000
           const started = performance.now()
@@ -2843,6 +2899,7 @@ window.__ModuleLoader__.load({
           if (w !== width || h !== height || ratio !== density) {
             if (!width) setReady(true)
             width = w; height = h; density = ratio
+            skyAt = -Infinity
             surface.width = Math.ceil(w * ratio); surface.height = Math.ceil(h * ratio)
             ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
           }
@@ -2854,17 +2911,24 @@ window.__ModuleLoader__.load({
             try { gpu = createDeepSky(background) } catch { resetSky() }
           }
           if (wide && dark && gpu) {
-            try {
-              if (gpu.draw(w, h, time, px, py, economy ? 0 : 1)) background.hidden = false
-              else resetSky()
-            } catch { resetSky() }
-          } else background.hidden = true
-          ctx.clearRect(0, 0, w, h)
-          ctx.save()
-          ctx.translate(px * 10, py * 6)
-          ctx.globalAlpha = state === 'waiting' ? .3 : dark ? .85 : .68
-          if (wide && !(active?.manual && w < 1536)) drawFleet(ctx, w, h, time, economy ? 0 : 1, report)
-          ctx.restore()
+            if (background.hidden || moving || now - skyAt >= (economy ? 145 : 95)) {
+              skyAt = now
+              try {
+                if (gpu.draw(w, h, time, px, py, economy ? 0 : 1)) {
+                  if (background.hidden) background.hidden = false
+                } else resetSky()
+              } catch { resetSky() }
+            }
+          } else if (!background.hidden) background.hidden = true
+          if (dirty) ctx.clearRect(0, 0, w, h)
+          dirty = false
+          if (wide && !(active?.manual && w < 1536)) {
+            ctx.save()
+            ctx.translate(px * 10, py * 6)
+            ctx.globalAlpha = state === 'waiting' ? .3 : dark ? .85 : .68
+            dirty = drawFleet(ctx, w, h, time, economy ? 0 : 1, report)
+            ctx.restore()
+          }
           const auto = !fleet && state !== 'waiting' && w >= 1536 && h >= 540
           if (active && (blocked || (!active.manual && !auto))) end()
           if (!active && !blocked && auto && time >= deadline) start(false)
@@ -2879,12 +2943,13 @@ window.__ModuleLoader__.load({
                 onScene({ event, ...pos, manual, peak: true })
               }
               ctx.save()
+              dirty = true
               drawEncounter(ctx, event, pos.x, pos.y, pos.size, p, time)
               ctx.restore()
             }
           }
           cost = .92 * cost + .08 * (performance.now() - started)
-          slow = cost > 12 || dt > 60 ? slow + 1 : 0
+          slow = cost > 12 || dt > interval + 28 ? slow + 1 : 0
           if (slow > 12) economy = true
         }
         const visibility = () => {
@@ -3048,23 +3113,6 @@ window.__ModuleLoader__.load({
       const loop = (tag, attrs) => moving ? `<${tag} ${attrs} repeatCount="indefinite"/>` : ''
       const spin = seconds => loop('animateTransform', `attributeName="transform" type="rotate" from="0" to="${Math.sign(seconds) * 360}" dur="${Math.abs(seconds)}s"`)
       const pulse = seconds => loop('animate', `attributeName="opacity" values=".32;1;.32" dur="${seconds}s"`)
-      // Local traffic stays in the illustrated margins. Heading follows the tangent.
-      const traffic = (path, seconds, offset, type) => {
-        if (!moving) return ''
-        const craft = type === 'freighter' ? `
-          <path fill="#7292b1" d="M-20-4H7L18 0 7 4H-20Z"/>
-          <path fill="#203445" stroke="#93bccf" stroke-width=".6" d="M-16-6h7V6h-7ZM-6-6h7V6h-7Z"/>
-          <path stroke="#ffc388" stroke-width="2" d="M-21-3v6M6 0h6"/>` : `
-          <path fill="#7794b2" d="M14 0-8-7-5-2-10 0-5 2-8 7Z"/>
-          <path fill="#d1faff" d="M14 0-6-2-2 0Z"/><path fill="#0a1e39" d="M14 0-6 2-2 0Z"/>`
-        const fleet = type === 'wing' ? [[0,0,.72],[-23,-13,.52],[-24,13,.52]] : [[0,0,1]]
-        return `<g stroke="none">${loop('animateMotion', `path="${path}" rotate="auto" dur="${seconds}s" begin="-${offset}s"`)}
-          ${loop('animate', `attributeName="opacity" values="0;.9;.9;0" keyTimes="0;.14;.86;1" dur="${seconds}s" begin="-${offset}s"`)}
-          ${fleet.map(([x,y,s]) => `<g transform="translate(${x} ${y}) scale(${s})">
-            <path fill="${type === 'freighter' ? '#ffbd75' : '#76e5ff'}" opacity=".48" d="M-69 0-7-1.6V1.6Z"/>
-            ${craft}<ellipse cx="${type === 'freighter' ? -22 : -9}" rx="4" ry="1.25" fill="#e8fdff">${pulse(.8)}</ellipse>
-          </g>`).join('')}</g>`
-      }
       const beacons = Array.from({length: 20}, (_, i) => {
         const x = 18 + i*193 % 360, y = 24 + i*i*43 % 427
         return `<g transform="translate(${x} ${y}) scale(${.32 + i%4*.19})" fill="${i%3 ? '#86cbff' : '#ffcb92'}" stroke="none">
@@ -3097,8 +3145,10 @@ window.__ModuleLoader__.load({
         </linearGradient>
       </defs>
       ${beacons}
-      ${traffic('M-40 158Q186 -14 460 182', 17, 6, 'wing')}
       <g transform="translate(200 232)" stroke="#74dafa" opacity="${opacity}">
+        <g transform="scale(.38)">
+          ${loop('animateTransform', 'attributeName="transform" type="scale" values=".2;.26;.6;.26;.2;.2" keyTimes="0;.1;.4;.7;.8;1" dur="90s" begin="-15s"')}
+          ${loop('animate', 'attributeName="opacity" values="0;1;1;0;0" keyTimes="0;.1;.7;.8;1" dur="90s" begin="-15s"')}
         <circle r="196" fill="url(#air)" stroke="none">${pulse(7)}</circle>
         <circle r="149" stroke-opacity=".36" stroke-width=".7" stroke-dasharray="154 12 25 60">${spin(54)}</circle>
         <circle r="166" stroke-opacity=".39" stroke-width="4" stroke-dasharray=".75 13.74 1 13.5 1 13.5 1 102">${spin(-78)}</circle>
@@ -3127,16 +3177,12 @@ window.__ModuleLoader__.load({
           <path d="M-105 5A105 105 0 0 0-87 59" stroke="url(#dust)"/></g>
         <path d="M-85 69l-53 54h-41" stroke-width=".7" opacity=".55"/>
         <circle cx="-85" cy="69" r="2" fill="#ffcb85" stroke="none"/>
-      </g>
-      ${traffic('M430 300C320 448 116 450 -44 367', 23, 17, 'freighter')}
-      ${traffic('M-55 405Q198 330 443 116', 9, 2, 'interceptor')}`)
+        </g>
+      </g>`)
 
       const route = 'M36 337L97 312 160 218 235 239 302 139 355 111'
       const constellation = chartImage(400, 480, `
       <g transform="translate(400 0) scale(-1 1)">${beacons}</g>
-      ${traffic('M440 75Q268 48 -44 310', 12, 4, 'interceptor')}
-      ${traffic('M-45 396Q210 399 455 256', 16, 11, 'wing')}
-      ${traffic('M338 512Q185 247 344 -46', 29, 3, 'freighter')}
       <g stroke="#59bddd" stroke-width=".85">
         <path d="${route}M160 218L144 156 207 118 302 139M235 239L278 321 356 374" opacity=".48"/>
         <path d="${route}" pathLength="100" stroke="#a1f7ff" stroke-width="1.6" stroke-dasharray="7 93">
@@ -6797,6 +6843,13 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       const translate = typeof t === 'function' ? t : key => fallback[key] || key
       const watching = !!encounter && !typing && !launching && !showcase && !volleyTick && !crew.length
       const inFormation = crew.length > 0 || crewPhase !== 'idle'
+      const [hidden, setHidden] = React.useState(() => document.hidden)
+      React.useEffect(() => {
+        const sync = () => setHidden(document.hidden)
+        document.addEventListener('visibilitychange', sync)
+        sync()
+        return () => document.removeEventListener('visibilitychange', sync)
+      }, [])
       React.useLayoutEffect(() => {
         const bubble = bubbleRef.current
         const root = rootRef.current
@@ -6969,7 +7022,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
        * them (and the automatic combo loop); any pointer, key, wheel, touch or
        * scroll input wakes the navigator again immediately. */
       React.useEffect(() => {
-        if (reducedMotion) {
+        if (hidden || reducedMotion) {
           setCalm(false)
           return undefined
         }
@@ -7010,12 +7063,12 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           for (const name of events) window.removeEventListener(name, onInput, { capture: true })
           if (wakeRef.current === wake) wakeRef.current = null
         }
-      }, [reducedMotion, showcase])
+      }, [reducedMotion, showcase, hidden])
 
       /* Boredom escalates only while the calm spell is still on. A scene
          briefly releases the animated parts, then settles back into calm. */
       React.useEffect(() => {
-        if (watching || volleyTick || !calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
+        if (hidden || watching || volleyTick || !calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
             state === 'waiting' || state === 'done' || open || hovered) {
           setBoredom(null)
           setBoredSpot(null)
@@ -7098,7 +7151,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           setWeapon(null)
           setAction('none')
         }
-      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length, volleyTick, watching])
+      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -7149,7 +7202,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       }, [typingTick])
 
       React.useEffect(() => {
-        if (watching || volleyTick || reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
+        if (hidden || watching || volleyTick || reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
           setAction('none')
           return undefined
         }
@@ -7178,7 +7231,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length, volleyTick, watching])
+      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!watching || reducedMotion) return
@@ -7186,6 +7239,17 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           sky: ['telescope','stargaze'], anomaly: ['scan','glitch'],
           transit: ['glance','wave'], combat: ['power','ripple'],
           life: ['curious','love'], discovery: ['peek','holo']
+        }
+        if (encounter.event.id === 'echo' || encounter.event.id === 'veil') {
+          const moves = encounter.peak ? ['curious', 'glance'] : ['scan']
+          let timer
+          const step = () => {
+            const move = moves.shift()
+            setAction(move || 'none')
+            if (move) timer = setTimeout(step, BOT_ACTION_TIMES[move])
+          }
+          step()
+          return () => { clearTimeout(timer); setAction('none') }
         }
         const name = reactions[encounter.event.kind][encounter.peak ? 1 : 0]
         setAction(name)
@@ -7219,7 +7283,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
       }, [typing, reducedMotion, showcase, launching, hopping, state])
 
       React.useEffect(() => {
-        if (!showcase || reducedMotion) return undefined
+        if (!showcase || reducedMotion || hidden) return undefined
         astraSound.play('showcaseStart')
         let comboIndex = 0
         let timer
@@ -7250,7 +7314,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [showcase, reducedMotion])
+      }, [showcase, reducedMotion, hidden])
 
       React.useEffect(() => {
         if (reducedMotion) {
@@ -7258,7 +7322,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           roamRef.current = { right: 10, bottom: 10 }
           return undefined
         }
-        if (watching || volleyTick || calm || hovered || open || showcase || typing || inFormation) return undefined
+        if (hidden || watching || volleyTick || calm || hovered || open || showcase || typing || inFormation) return undefined
         let timer
         const place = () => {
           const root = rootRef.current
@@ -7298,7 +7362,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           clearTimeout(timer)
           window.removeEventListener('resize', onResize)
         }
-      }, [reducedMotion, calm, hovered, open, showcase, typing, inFormation, volleyTick, watching])
+      }, [reducedMotion, calm, hovered, open, showcase, typing, inFormation, volleyTick, watching, hidden])
 
       React.useEffect(() => {
         if (!typing || reducedMotion) {
@@ -7485,7 +7549,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
 
       React.useEffect(() => {
         if (!volleyTick) return undefined
-        if (reducedMotion || showcase || typing || launching) {
+        if (hidden || reducedMotion || showcase || typing || launching) {
           setVolleyTick(0)
           return undefined
         }
@@ -7517,7 +7581,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
           if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
           setWeapon(null)
         }
-      }, [volleyTick, reducedMotion, showcase, typing, launching])
+      }, [volleyTick, reducedMotion, showcase, typing, launching, hidden])
 
       return h(
         'div',

@@ -123,16 +123,21 @@ function createDeepSky(canvas) {
     uniform vec3 clock;
     varying vec2 uv;
     varying float feather;
+    varying float visibility;
     void main() {
-      float radius = min(dims.x*.055, dims.y*.116);
+      float phase = fract((clock.x + 15.) / 90.);
+      float approach = sin(min(phase / .8, 1.) * 3.14159265);
+      visibility = smoothstep(0., .10, phase) * (1.-smoothstep(.70, .80, phase));
+      float radius = min(dims.x*.055, dims.y*.116) * (.20 + .40*approach*approach);
       float anchor = mix(.055, .23, smoothstep(1.1, 1.76, dims.x / dims.y));
-      vec2 center = vec2(anchor,.61)*dims.xy + clock.yz*radius*.085;
+      vec2 center = vec2(anchor + .018*(phase-.4),.65 - .08*phase)*dims.xy + clock.yz*radius*.085;
       uv = point*2.22;
       feather = 1. / max(radius*dims.z,1.);
       gl_Position = vec4((center + uv*radius)/dims.xy*2.-1., 0., 1.);
     }`
   const systemFragment = common + `
     varying float feather;
+    varying float visibility;
     const vec3 sun = vec3(.32,.84,-.44);
     const vec3 ice = vec3(.23,.66,1.);
     const vec3 fire = vec3(1.,.69,.38);
@@ -209,7 +214,7 @@ function createDeepSky(canvas) {
         }
       }
       float fade = smoothstep(2.,2.21,length(uv));
-      gl_FragColor = vec4(col,a) * (1.-fade);
+      gl_FragColor = vec4(col,a) * (1.-fade) * visibility;
     }`
 
   try {
@@ -252,7 +257,16 @@ function createDeepSky(canvas) {
       background(w,h,scale,quality,time,px,py)
       gl.bindBuffer(gl.ARRAY_BUFFER, quad)
       gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+      // Match the two CSS windows. Avoid sampling turbulent noise behind opaque UI.
+      if (w >= 1360) {
+        const port = Math.ceil((w / 2 - 572) * scale) + 2
+        gl.enable(gl.SCISSOR_TEST)
+        gl.scissor(Math.floor(264 * scale) - 1, 0, port, Math.ceil((h - 76) * scale) + 1)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        gl.scissor(width - port, 0, port, Math.ceil(height * .46) + 1)
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+        gl.disable(gl.SCISSOR_TEST)
+      } else gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE)
       particles(w,h,scale,quality,time,px,py)
@@ -260,7 +274,7 @@ function createDeepSky(canvas) {
       gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0)
       const count = Math.min(quality ? 4400 : 1650, Math.ceil(w*h / (quality ? 510 : 1050)))
       gl.drawArrays(gl.POINTS, 0, count)
-      if (w >= 720 && w/h >= 1.1) {
+      if (w >= 720 && w/h >= 1.1 && (time + 15) % 90 < 72) {
         gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
         planet(w,h,scale,quality,time,px,py)
         gl.bindBuffer(gl.ARRAY_BUFFER, quad)

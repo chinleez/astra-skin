@@ -53,7 +53,7 @@ function mixer({ stereo = true, enabled = true, unlocked = true } = {}) {
     ...instantiate(audio, master, {}, document, enabled, true, unlocked) }
 }
 
-const events = 'eclipse meteors flare nova lens rift wormhole blackhole cargo docking jump train patrol escort salvo battle whale jelly swarm bloom wreck beacon ruins landing'.split(' ')
+const events = 'eclipse meteors flare nova lens rift wormhole blackhole cargo docking jump train patrol escort salvo battle echo veil swarm bloom wreck beacon ruins landing'.split(' ')
 test('all 24 events have distinct bounded scores at the three scene beats', () => {
   const signatures = new Set()
   for (const name of events) {
@@ -92,7 +92,7 @@ test('flyby crosses both directions, recedes in pitch and rolls off at a distanc
 
 test('mechanisms duck only ambience, restore it, and replace previous launch', () => {
   const m = mixer()
-  m.sceneAudio('whale')
+  m.sceneAudio('echo')
   const count = m.sources.length
   for (const name of ['deploy', 'recall', 'dock']) {
     assert.equal(typeof m.sceneAudio(name, .2, .2, 2.4), 'function')

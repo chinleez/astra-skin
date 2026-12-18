@@ -31,7 +31,7 @@ function surface(failure) {
     uniform4f() {}, uniform3f: (...args) => calls.push(args),
     bindBuffer() {}, bufferData() {}, activeTexture() {}, bindTexture() {},
     texImage2D() {}, texParameteri() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
-    viewport() {}, disable() {}, enable() {}, blendFunc() {},
+    viewport() {}, disable() {}, enable() {}, blendFunc() {}, scissor: (...args) => calls.push(['clip', ...args]),
     drawArrays: (mode, _, count) => calls.push([mode, count])
   }
   return { canvas, gl, resources, calls }
@@ -53,11 +53,18 @@ test('shared clock drives cloud, star and planet passes within the pixel budget'
   assert.equal(sky.draw(0, 1080, 0), false)
   assert.equal(sky.draw(3840, 2160, 42, .25, -.5, 1), true)
   assert.ok(canvas.width * canvas.height <= 2600000)
-  assert.deepEqual(calls, [['clock', 42, .25, .5], [5,4], ['clock', 42, .25, .5], [0,4400], ['clock', 42, .25, .5], [5,4]])
+  assert.deepEqual(calls.filter(c=>c[0]!=='clip'), [['clock', 42, .25, .5], [5,4], [5,4], ['clock', 42, .25, .5], [0,4400], ['clock', 42, .25, .5], [5,4]])
   calls.length = 0
   assert.equal(sky.draw(3840, 2160, 43, 0, 0, 0), true)
   assert.ok(canvas.width * canvas.height <= 950000)
-  assert.deepEqual(calls[3], [0,1650])
+  assert.deepEqual(calls[6], [0,1650])
+  for (const time of [57, 65, 74, 76]) {
+    calls.length = 0
+    sky.draw(1920,1080,time)
+    assert.equal(calls.length, time < 75 ? 7 : 9, 'only the planet pass disappears during the gap')
+    const pixels = calls.filter(c => c[0] === 'clip').reduce((sum,c) => sum+c[3]*c[4],0)
+    assert.ok(pixels > 0 && pixels < canvas.width*canvas.height*.30)
+  }
   calls.length = 0
   assert.equal(sky.draw(480, 780, 44), true)
   assert.equal(calls.length, 4, 'narrow screens omit the planet')
