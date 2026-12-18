@@ -136,7 +136,8 @@ const overlayEl = () => React.createElement(Overlay, overlayProps)
 let renderer
 let badgeRenderer
 let badgePhase = 'idle'
-const badgeProps = { t: translate, useInput: selector => selector({ phase: badgePhase }) }
+let badgeDraftRev = 0
+const badgeProps = { t: translate, useInput: selector => selector({ phase: badgePhase, draftRev: badgeDraftRev }) }
 
 await act(async () => {
   renderer = TestRenderer.create(overlayEl())
@@ -235,6 +236,14 @@ await ok('submitting from the composer emits launch: warp cue, launching state, 
     await Promise.resolve()
   })
   assert.equal(botEl().props['data-launch'], 'true', 'launch animation activated')
+  assert.ok(
+    !byClass('astra-bot__bubble-status')[0].props.children.includes('Warp engaged'),
+    'launch does not replace the status with launch copy'
+  )
+  assert.ok(
+    !source.includes("[data-launch='true'] .astra-bot__bubble"),
+    'launch no longer forces the bubble visible'
+  )
   assert.ok(oscCount() - before >= 8, 'warp cue scheduled (bass + glide layers + bells)')
   const freqs = lastFreqs(oscCount() - before)
   assert.ok(freqs.some(f => f === 130), 'warp bass tone present')
@@ -313,6 +322,53 @@ await ok('a state change wakes calm so done feedback and stars can animate', asy
   assert.equal(botEl().props['data-calm'], 'false', 'done wakes the bot so its feedback animates')
   const stars = root().findAll(n => typeof n.props?.className === 'string' && n.props.className.split(' ').includes('astra-bot__emote-item--star'))
   assert.equal(stars.length, 6, 'done shows six star emotes')
+})
+
+await ok('typing makes A7 watch the composer and play a playful action', async () => {
+  session = { running: true }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(botEl().props['data-state'], 'working')
+  assert.equal(botEl().props['data-typing'], 'false')
+
+  documentMock.activeElement = { closest: selector => (selector === '.JZLxKW_card' ? {} : null) }
+  badgeDraftRev += 1
+  await act(async () => {
+    badgeRenderer.update(React.createElement(Badge, badgeProps))
+    await Promise.resolve()
+  })
+  assert.equal(botEl().props['data-typing'], 'true', 'editing the composer flips the typing state')
+  await act(async () => { await new Promise(r => setTimeout(r, 300)) })
+  assert.ok(
+    ['peek', 'curious', 'wink', 'giggle', 'glance', 'bounce'].includes(botEl().props['data-action']),
+    'typing triggers a playful action'
+  )
+
+  badgeDraftRev += 1
+  await act(async () => {
+    badgeRenderer.update(React.createElement(Badge, badgeProps))
+    await Promise.resolve()
+  })
+  await act(async () => { await new Promise(r => setTimeout(r, 1550)) })
+  assert.equal(botEl().props['data-typing'], 'false', 'the gaze relaxes after a quiet spell')
+  documentMock.activeElement = null
+  assert.ok(source.includes("[data-typing='true'] .astra-bot__eyeball"), 'typing amplifies the gaze')
+})
+
+await ok('a long quiet spell lets A7 get bored and doze off', async () => {
+  let waited = 0
+  while (botEl().props['data-calm'] !== 'true' && waited < 9000) {
+    await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+    waited += 400
+  }
+  assert.equal(botEl().props['data-calm'], 'true', 'A7 rests after a quiet spell')
+
+  let bored = 0
+  while (botEl().props['data-bored'] === 'false' && bored < 7000) {
+    await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+    bored += 400
+  }
+  assert.equal(botEl().props['data-bored'], 'doze', 'the first bored scene is a doze')
+  assert.equal(botEl().props['data-action'], 'sleepy', 'the doze scene plays sleepy')
 })
 
 await ok('reduced motion leaves auto-combo action cues silent', async () => {

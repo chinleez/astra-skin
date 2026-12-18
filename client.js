@@ -426,6 +426,12 @@ window.__ModuleLoader__.load({
       for (const listener of launchListeners) listener()
     }
 
+    /* The composer slot also notices edits; that turns A7's head toward it. */
+    const typingListeners = new Set()
+    function emitTyping() {
+      for (const listener of typingListeners) listener()
+    }
+
     const BOT_ACTIONS = [
       ['wave', 1250],
       ['fly', 2300],
@@ -471,6 +477,19 @@ window.__ModuleLoader__.load({
       { label: 'comboPeek', steps: ['glance', 'peek', 'wink', 'cheer', 'sleepy'] },
       { label: 'comboWarmup', steps: ['stretch', 'ripple', 'bounce', 'flip', 'dance'] },
       { label: 'comboCheer', steps: ['wave', 'glance', 'wink', 'bounce', 'cheer'] }
+    ]
+
+    /* Playful little gestures A7 sneaks in while someone is typing. */
+    const BOT_TYPING_ACTIONS = ['peek', 'curious', 'wink', 'giggle', 'glance', 'bounce']
+
+    /* Boredom escalates while the screen is quiet after the six-second calm:
+       doze off, try to sneak past the invisible safe box, then run a little
+       skill / armory showcase. Pauses are measured from the end of the last
+       scene, and the list loops. */
+    const BOT_BORED_SCENES = [
+      { id: 'doze', pause: 5000, steps: ['sleepy'] },
+      { id: 'escape', pause: 8000, steps: ['glance', 'peek', 'escape', 'glitch', 'wink'] },
+      { id: 'arsenal', pause: 10000, steps: ['scan', 'power', 'orbit', 'holo', 'glitch', 'warp'] }
     ]
 
     /* ------------------------------------------------------------------
@@ -1318,6 +1337,9 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   color: var(--dsw-alias-label-primary);
 }
 
+.astra-bot[data-typing='true'] { transition-duration: 0.55s; }
+.astra-bot[data-bored]:not([data-bored='false']) { transition-duration: 0.8s; }
+
 .astra-bot[data-state='waiting'] { --astra-bot-state: var(--dsw-alias-state-warn-secondary); }
 .astra-bot[data-state='done'] { --astra-bot-state: var(--dsw-alias-state-success-secondary); }
 
@@ -1518,6 +1540,15 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   transition: transform 220ms ease-out;
 }
 
+.astra-bot[data-typing='true'] .astra-bot__head {
+  transform: translate(calc(var(--astra-look-x, 0) * 1.7px), calc(var(--astra-look-y, 0) * 1px))
+    rotate(calc(var(--astra-look-x, 0) * 2.5deg));
+}
+
+.astra-bot[data-typing='true'] .astra-bot__eyeball {
+  transform: translate(calc(var(--astra-look-x, 0) * 3.2px), calc(var(--astra-look-y, 0) * 2.2px));
+}
+
 .astra-bot__eye {
   fill: var(--astra-bot-state);
   filter: drop-shadow(0 0 3px var(--astra-bot-state));
@@ -1609,6 +1640,46 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   stroke-linecap: round;
 }
 
+/* The rear shell only appears mid-spin, when the card is edge-on and turns
+   away. It hides the face and gives the turn-around an actual back side. */
+.astra-bot__back { opacity: 0; }
+
+.astra-bot__back-shell,
+.astra-bot__back-body {
+  stroke: color-mix(in srgb, var(--astra-bot-state) 32%, transparent);
+  stroke-width: 0.9;
+}
+
+.astra-bot__back-ridge,
+.astra-bot__back-vent,
+.astra-bot__back-badge,
+.astra-bot__back-panel {
+  fill: none;
+  stroke: color-mix(in srgb, var(--astra-bot-state) 38%, transparent);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.astra-bot__back-rim {
+  fill: none;
+  stroke: rgba(196, 243, 255, 0.3);
+  stroke-width: 0.85;
+  stroke-linecap: round;
+}
+
+.astra-bot__back-badge { stroke-width: 0.9; }
+
+.astra-bot__back-bolt {
+  fill: color-mix(in srgb, var(--astra-bot-state) 48%, transparent);
+}
+
+.astra-bot__back-led {
+  fill: var(--astra-bot-state);
+  filter: drop-shadow(0 0 4px var(--astra-bot-state));
+  opacity: 0.85;
+}
+
 .astra-bot__antenna-ember {
   fill: #ffc27a;
   filter: drop-shadow(0 0 3px #ffc27a);
@@ -1671,7 +1742,21 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot[data-action='wave'] .astra-bot__rig { animation: astra-bot-wave 1.2s ease-in-out both; }
 .astra-bot[data-action='peek'] .astra-bot__rig { animation: astra-bot-peek 1.25s ease-in-out both; }
 .astra-bot[data-action='bounce'] .astra-bot__rig { animation: astra-bot-bounce 1.1s ease-in-out both; }
-.astra-bot[data-action='spin'] .astra-bot__rig { animation: astra-bot-spin 1.05s cubic-bezier(0.3, 0.1, 0.2, 1) both; }
+.astra-bot[data-action='spin'] .astra-bot__rig { animation: none; }
+.astra-bot[data-action='spin'] .astra-bot__svg {
+  animation: astra-bot-spin 1.05s linear both;
+  transform-origin: 50% 50%;
+  will-change: transform, filter;
+}
+.astra-bot[data-action='spin'] .astra-bot__back {
+  animation: astra-bot-back-face 1.05s linear both;
+}
+.astra-bot[data-action='escape'] .astra-bot__rig {
+  animation: astra-bot-escape 2s cubic-bezier(0.25, 0.6, 0.3, 1) both;
+}
+.astra-bot[data-action='escape'] .astra-bot__barrier {
+  animation: astra-bot-escape-field 2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
 .astra-bot[data-action='wave'] .astra-bot__arm--right { animation: astra-bot-wave-arm 1.2s ease-in-out both; }
 .astra-bot[data-action='wink'] .astra-bot__rig { animation: astra-bot-wink 1s ease-in-out both; }
 .astra-bot[data-action='wink'] .astra-bot__eye:nth-child(2) { animation: astra-bot-wink-eye 0.9s ease-in-out both; }
@@ -1765,6 +1850,23 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
 .astra-bot[data-action='holo'] .astra-bot__holo {
   animation: astra-bot-holo-lines 1.5s steps(1, end) both;
+}
+
+.astra-bot__barrier {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 148px;
+  height: 148px;
+  margin: -74px 0 0 -74px;
+  border: 1px dashed color-mix(in srgb, var(--astra-bot-state) 55%, transparent);
+  border-radius: 50%;
+  box-shadow:
+    0 0 20px -8px var(--astra-bot-state),
+    inset 0 0 18px -10px var(--astra-bot-state);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 1;
 }
 
 .astra-bot__ripple {
@@ -2034,6 +2136,24 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot__flames .astra-bot__flame:nth-child(2) { animation-duration: 190ms; }
 .astra-bot__flames .astra-bot__flame:nth-child(3) { animation-delay: -110ms; }
 
+/* Long roam hops burn fuel; once in a while the tank coughs and the flame
+   sputters out. */
+.astra-bot[data-thrust='jet'] .astra-bot__flames,
+.astra-bot[data-thrust='sputter'] .astra-bot__flames { opacity: 1; }
+
+.astra-bot[data-thrust='jet'] .astra-bot__flames .astra-bot__flame {
+  animation: astra-bot-flame 240ms ease-in-out infinite alternate;
+}
+
+.astra-bot[data-thrust='sputter'] .astra-bot__flames .astra-bot__flame {
+  animation: astra-bot-sputter 980ms steps(1, end) both;
+}
+
+.astra-bot[data-thrust='sputter'] .astra-bot__attention {
+  opacity: 1;
+  animation: astra-bot-sputter-alert 980ms steps(1, end) both;
+}
+
 .astra-bot__bubble {
   position: absolute;
   right: 0;
@@ -2078,8 +2198,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot:hover .astra-bot__bubble,
 .astra-bot__button:focus-visible + .astra-bot__bubble,
 .astra-bot[data-open='true'] .astra-bot__bubble,
-.astra-bot__bubble:focus-within,
-.astra-bot[data-launch='true'] .astra-bot__bubble {
+.astra-bot__bubble:focus-within {
   opacity: 1;
   visibility: visible;
   transform: translateY(0) scale(1);
@@ -2576,9 +2695,51 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 @keyframes astra-bot-spin {
-  0% { transform: rotate(0) scale(1); }
-  50% { transform: rotate(180deg) scale(1.08); }
-  100% { transform: rotate(360deg) scale(1); }
+  0% {
+    transform: perspective(420px) rotateX(3deg) rotateY(0deg) translateY(0) scale(1);
+    filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)) brightness(1);
+  }
+  25% {
+    transform: perspective(420px) rotateX(3deg) rotateY(90deg) translateY(-5px) scale(1.04);
+    filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)) brightness(0.78);
+  }
+  50% {
+    transform: perspective(420px) rotateX(3deg) rotateY(180deg) translateY(-8px) scale(1.06);
+    filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)) brightness(0.72);
+  }
+  75% {
+    transform: perspective(420px) rotateX(3deg) rotateY(270deg) translateY(-5px) scale(1.04);
+    filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)) brightness(0.78);
+  }
+  100% {
+    transform: perspective(420px) rotateX(3deg) rotateY(360deg) translateY(0) scale(1);
+    filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)) brightness(1);
+  }
+}
+
+@keyframes astra-bot-back-face {
+  0%, 24.9% { opacity: 0; }
+  25%, 74.9% { opacity: 1; }
+  75%, 100% { opacity: 0; }
+}
+
+@keyframes astra-bot-escape {
+  0% { transform: translate(0, 0) rotate(0) scale(1); }
+  16% { transform: translate(-5px, 0) rotate(-3deg) scale(1); }
+  34% { transform: translate(7px, -2px) rotate(3deg) scale(1.02); }
+  46% { transform: translate(18px, -3px) rotate(8deg) scale(0.98); }
+  56% { transform: translate(-8px, 1px) rotate(-4deg) scale(1.01); }
+  68% { transform: translate(4px, 0) rotate(2deg) scale(1); }
+  82% { transform: translate(-1px, 0) rotate(-0.5deg) scale(1); }
+  100% { transform: translate(0, 0) rotate(0) scale(1); }
+}
+
+@keyframes astra-bot-escape-field {
+  0%, 28% { opacity: 0; transform: scale(0.76); }
+  38% { opacity: 0.9; transform: scale(0.95); }
+  46% { opacity: 0.6; transform: scale(1.04); }
+  58% { opacity: 0.82; transform: scale(1.01); }
+  100% { opacity: 0; transform: scale(1.16); }
 }
 
 @keyframes astra-bot-wave-arm {
@@ -2631,6 +2792,32 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 @keyframes astra-bot-flame {
   from { transform: scale(0.92, 0.76); opacity: 0.78; }
   to { transform: scale(1.04, 1.16); opacity: 1; }
+}
+
+@keyframes astra-bot-sputter {
+  0% { transform: scaleY(1); opacity: 0.9; }
+  9% { transform: scaleY(0.5); opacity: 0.7; }
+  16% { transform: scaleY(0.16); opacity: 0.25; }
+  23% { transform: scaleY(0.82); opacity: 0.9; }
+  32% { transform: scaleY(0.3); opacity: 0.45; }
+  41% { transform: scaleY(0.08); opacity: 0.15; }
+  49% { transform: scaleY(0.55); opacity: 0.6; }
+  58% { transform: scaleY(0.14); opacity: 0.2; }
+  66% { transform: scaleY(0.38); opacity: 0.35; }
+  76%, 100% { transform: scaleY(0); opacity: 0; }
+}
+
+@keyframes astra-bot-sputter-alert {
+  0% { opacity: 0; }
+  10% { opacity: 1; }
+  20% { opacity: 0.2; }
+  30% { opacity: 1; }
+  42% { opacity: 0.2; }
+  50% { opacity: 1; }
+  62% { opacity: 0.15; }
+  72% { opacity: 1; }
+  86% { opacity: 0.25; }
+  100% { opacity: 0; }
 }
 
 @keyframes astra-bot-glitch {
@@ -2752,6 +2939,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation-play-state: paused !important;
 }
 
+/* A bored A7 gets to act out its daydreams: only the scene at hand runs. */
+.astra-bot[data-calm='true'][data-bored]:not([data-bored='false']),
+.astra-bot[data-calm='true'][data-bored]:not([data-bored='false']) *,
+.astra-bot[data-calm='true'][data-bored]:not([data-bored='false']) *::before,
+.astra-bot[data-calm='true'][data-bored]:not([data-bored='false']) *::after {
+  animation-play-state: running !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .astra-mark__orbit {
     animation: none;
@@ -2859,12 +3054,22 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
     function AstraBadge({ t, useInput }) {
       const phase = useInput(state => state.phase)
+      const draftRev = useInput(state => state.draftRev)
       const wasSubmitting = React.useRef(false)
+      const lastDraftRev = React.useRef(draftRev)
       React.useEffect(() => {
         const submitting = phase === 'sending' || phase === 'submitting' || phase === 'adjudicating'
         if (submitting && !wasSubmitting.current) emitLaunch()
         wasSubmitting.current = submitting
       }, [phase])
+      React.useEffect(() => {
+        if (draftRev === lastDraftRev.current) return
+        lastDraftRev.current = draftRev
+        const active = document.activeElement
+        if (active === null || typeof active.closest !== 'function') return
+        if (active.closest('.JZLxKW_card') === null) return
+        emitTyping()
+      }, [draftRev])
       const label = typeof t === 'function' ? t('badge') : 'ASTRA SKIN'
       return h(
         'div',
@@ -3081,7 +3286,30 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           h('rect', { className: 'astra-bot__chest-plate', x: 45.5, y: 79.5, width: 19, height: 16, rx: 7, fill: 'url(#' + visorId + ')' }),
           h('circle', { className: 'astra-bot__chest-ring', cx: 55, cy: 87.2, r: 6.5 }),
           h('circle', { className: 'astra-bot__chest-core', cx: 55, cy: 87.2, r: 2.75 }),
-          h('path', { className: 'astra-bot__chest-detail', d: 'M52 99.3H58' })
+          h('path', { className: 'astra-bot__chest-detail', d: 'M52 99.3H58' }),
+          h(
+            'g',
+            { className: 'astra-bot__back' },
+            h('path', {
+              className: 'astra-bot__back-shell',
+              d: 'M35 19H75C85.5 19 92.5 26.2 92.5 37V47.5C92.5 59.7 81.4 68.8 68.5 71.5H41.5C28.6 68.8 17.5 59.7 17.5 47.5V37C17.5 26.2 24.5 19 35 19Z',
+              fill: 'url(#' + shellId + ')'
+            }),
+            h('path', { className: 'astra-bot__back-rim', d: 'M79.5 24.2C72.4 20.9 64.8 19.8 55 19.7' }),
+            h('path', { className: 'astra-bot__back-ridge', d: 'M55 23V66' }),
+            h('path', { className: 'astra-bot__back-vent', d: 'M39 54h10M39 58h10M61 54h10M61 58h10' }),
+            h('path', { className: 'astra-bot__back-badge', d: 'M55 32 60 38 55 44 50 38Z' }),
+            h('circle', { className: 'astra-bot__back-bolt', cx: 30.5, cy: 56, r: 1.2 }),
+            h('circle', { className: 'astra-bot__back-bolt', cx: 79.5, cy: 56, r: 1.2 }),
+            h('path', {
+              className: 'astra-bot__back-body',
+              d: 'M42 75.5H68C73.5 75.5 78 79.5 78 85V90C78 97 71.5 102 63.5 103H46.5C38.5 102 32 97 32 90V85C32 79.5 36.5 75.5 42 75.5Z',
+              fill: 'url(#' + shellId + ')'
+            }),
+            h('path', { className: 'astra-bot__back-panel', d: 'M45 80H65C69 80 72 82.5 72 86V90C72 95 67.5 99 62 99.6H48C42.5 99 38 95 38 90V86C38 82.5 41 80 45 80Z' }),
+            h('circle', { className: 'astra-bot__back-led', cx: 55, cy: 88, r: 2.2 }),
+            h('path', { className: 'astra-bot__back-vent', d: 'M46 93h5M59 93h5M46 96h5M59 96h5' })
+          )
         ),
         h(
           'g',
@@ -3134,7 +3362,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       )
     }
 
-    function AstraBot({ t, state, reducedMotion, launchTick }) {
+    function AstraBot({ t, state, reducedMotion, launchTick, typingTick }) {
       const rootRef = React.useRef(null)
       const buttonRef = React.useRef(null)
       const bubbleId = React.useId()
@@ -3146,8 +3374,13 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const [showcase, setShowcase] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
       const [roam, setRoam] = React.useState(null)
+      const [typingSpot, setTypingSpot] = React.useState(null)
       const [soundOn, setSoundOn] = React.useState(() => astraSound.isEnabled())
       const [calm, setCalm] = React.useState(false)
+      const [typing, setTyping] = React.useState(false)
+      const [boredom, setBoredom] = React.useState(null)
+      const [boredSpot, setBoredSpot] = React.useState(null)
+      const [burn, setBurn] = React.useState(null)
       const [burst, setBurst] = React.useState(null)
       const [emote, setEmote] = React.useState(null)
       const [waking, setWaking] = React.useState(false)
@@ -3157,6 +3390,9 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const emoteId = React.useRef(0)
       const emoteTimer = React.useRef(0)
       const wakeTimer = React.useRef(0)
+      const typingTimer = React.useRef(0)
+      const burnTimer = React.useRef(0)
+      const lastSpotRef = React.useRef(null)
       const wakeRef = React.useRef(null)
       const fallback = {
         botName: 'Astra navigator',
@@ -3183,6 +3419,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         if (burstTimer.current !== 0) clearTimeout(burstTimer.current)
         if (emoteTimer.current !== 0) clearTimeout(emoteTimer.current)
         if (wakeTimer.current !== 0) clearTimeout(wakeTimer.current)
+        if (typingTimer.current !== 0) clearTimeout(typingTimer.current)
+        if (burnTimer.current !== 0) clearTimeout(burnTimer.current)
       }, [])
 
       const previousState = React.useRef(state)
@@ -3255,6 +3493,68 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         }
       }, [reducedMotion, showcase])
 
+      /* Boredom escalates only while the calm spell is still on. A scene
+         briefly releases the animated parts, then settles back into calm. */
+      React.useEffect(() => {
+        if (!calm || reducedMotion || showcase || typing || launching || hopping ||
+            state === 'waiting' || state === 'done' || open || hovered) {
+          setBoredom(null)
+          setBoredSpot(null)
+          return undefined
+        }
+        let cancelled = false
+        let timer = 0
+        let settle = 0
+        let sceneIndex = 0
+        const wait = (ms, next) => {
+          timer = setTimeout(() => {
+            timer = 0
+            if (!cancelled) next()
+          }, ms)
+        }
+        const play = (steps, done) => {
+          let index = 0
+          const step = () => {
+            if (cancelled) return
+            if (index >= steps.length) {
+              setAction('none')
+              done()
+              return
+            }
+            const name = steps[index]
+            index += 1
+            const duration = name === 'escape' ? 2000 : (BOT_ACTION_TIMES[name] || 1200)
+            setAction(name)
+            if (name !== 'escape' && state !== 'working') astraSound.play('action:' + name, 0.55)
+            settle = setTimeout(() => {
+              settle = 0
+              if (!cancelled) setAction('none')
+            }, duration)
+            wait(duration + 110, step)
+          }
+          step()
+        }
+        const enterScene = scene => {
+          setBoredom(scene.id)
+          if (scene.id === 'escape') setBoredSpot({ right: -24, bottom: 72 })
+          play(scene.steps, () => {
+            setBoredom(null)
+            setBoredSpot(null)
+            sceneIndex = (sceneIndex + 1) % BOT_BORED_SCENES.length
+            wait(BOT_BORED_SCENES[sceneIndex].pause, () => enterScene(BOT_BORED_SCENES[sceneIndex]))
+          })
+        }
+        wait(BOT_BORED_SCENES[0].pause, () => enterScene(BOT_BORED_SCENES[0]))
+        return () => {
+          cancelled = true
+          clearTimeout(timer)
+          clearTimeout(settle)
+          setBoredom(null)
+          setBoredSpot(null)
+          setAction('none')
+        }
+      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered])
+
       React.useEffect(() => {
         if (!open) return undefined
         const close = event => {
@@ -3293,7 +3593,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }, [launchTick])
 
       React.useEffect(() => {
-        if (reducedMotion || calm || launching || hopping || showcase || state === 'waiting' || state === 'done') {
+        if (typingTick === 0) return undefined
+        setTyping(true)
+        if (typingTimer.current !== 0) clearTimeout(typingTimer.current)
+        typingTimer.current = setTimeout(() => {
+          typingTimer.current = 0
+          setTyping(false)
+        }, 1500)
+        return undefined
+      }, [typingTick])
+
+      React.useEffect(() => {
+        if (reducedMotion || calm || launching || hopping || showcase || typing || state === 'waiting' || state === 'done') {
           setAction('none')
           return undefined
         }
@@ -3322,7 +3633,31 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [reducedMotion, calm, launching, hopping, showcase, state])
+      }, [reducedMotion, calm, launching, hopping, showcase, state, typing])
+
+      React.useEffect(() => {
+        if (!typing || reducedMotion || showcase || launching || hopping || state === 'waiting' || state === 'done') {
+          return undefined
+        }
+        let timer
+        let settle
+        let index = Math.floor(Math.random() * BOT_TYPING_ACTIONS.length)
+        const step = () => {
+          const name = BOT_TYPING_ACTIONS[index % BOT_TYPING_ACTIONS.length]
+          index += 1
+          const duration = BOT_ACTION_TIMES[name] || 1200
+          setAction(name)
+          if (state !== 'working') astraSound.play('action:' + name, 0.55)
+          settle = setTimeout(() => setAction('none'), duration)
+          timer = setTimeout(step, duration + 620)
+        }
+        timer = setTimeout(step, 180)
+        return () => {
+          clearTimeout(timer)
+          if (settle !== undefined) clearTimeout(settle)
+          setAction('none')
+        }
+      }, [typing, reducedMotion, showcase, launching, hopping, state])
 
       React.useEffect(() => {
         if (!showcase || reducedMotion) return undefined
@@ -3365,28 +3700,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           roamRef.current = { right: 10, bottom: 10 }
           return undefined
         }
-        if (calm || hovered || open || showcase) return undefined
+        if (calm || hovered || open || showcase || typing) return undefined
         let timer
         const place = () => {
           const root = rootRef.current
           if (root !== null) {
-            const edge = 10
-            let horizontalLimit = 230
-            const composer = document.querySelector('.JZLxKW_card')
-            if (composer !== null) {
-              const rect = composer.getBoundingClientRect()
-              if (rect.width > 0) {
-                horizontalLimit = Math.min(
-                  horizontalLimit,
-                  window.innerWidth - rect.right - root.offsetWidth - 12
-                )
-              }
-            }
-            const maxRight = Math.max(
-              edge,
-              Math.min(horizontalLimit, window.innerWidth - root.offsetWidth - 16)
-            )
-            const maxBottom = Math.max(edge, Math.min(190, window.innerHeight - root.offsetHeight - 72))
+            const edge = 12
+            const maxRight = Math.max(edge, window.innerWidth - root.offsetWidth - edge)
+            const maxBottom = Math.max(edge, window.innerHeight - root.offsetHeight - edge)
             let next = roamRef.current
             for (let attempt = 0; attempt < 6; attempt += 1) {
               const candidate = {
@@ -3413,7 +3734,41 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           clearTimeout(timer)
           window.removeEventListener('resize', onResize)
         }
-      }, [reducedMotion, calm, hovered, open, showcase])
+      }, [reducedMotion, calm, hovered, open, showcase, typing])
+
+      React.useEffect(() => {
+        if (!typing || reducedMotion) {
+          setTypingSpot(null)
+          return undefined
+        }
+        const place = () => {
+          const root = rootRef.current
+          if (root === null) return
+          const composer = document.querySelector('.JZLxKW_card')
+          if (composer === null) return
+          const box = composer.getBoundingClientRect()
+          if (box.width === 0 || box.height === 0) return
+          const width = root.offsetWidth || 80
+          const height = root.offsetHeight || 100
+          const edge = 10
+          const right = Math.round(Math.max(edge, Math.min(
+            window.innerWidth - width - edge,
+            window.innerWidth - box.right + 6
+          )))
+          const bottom = Math.round(Math.max(edge, Math.min(
+            window.innerHeight - height - edge,
+            window.innerHeight - box.top + 6
+          )))
+          setTypingSpot(spot => (
+            spot !== null && spot.right === right && spot.bottom === bottom
+              ? spot
+              : { right, bottom }
+          ))
+        }
+        place()
+        const timer = setInterval(place, 300)
+        return () => clearInterval(timer)
+      }, [typing, reducedMotion])
 
       React.useEffect(() => {
         const root = rootRef.current
@@ -3424,36 +3779,51 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         }
         let frame = 0
         let lastEvent
-        const update = () => {
-          frame = 0
-          if (root === null || lastEvent === undefined) return
+        const aim = (clientX, clientY) => {
           const rect = root.getBoundingClientRect()
           const x = Math.max(-1, Math.min(1,
-            (lastEvent.clientX - (rect.left + rect.width / 2)) / Math.max(150, window.innerWidth * 0.16)))
+            (clientX - (rect.left + rect.width / 2)) / Math.max(150, window.innerWidth * 0.16)))
           const y = Math.max(-1, Math.min(1,
-            (lastEvent.clientY - (rect.top + rect.height / 2)) / Math.max(110, window.innerHeight * 0.14)))
+            (clientY - (rect.top + rect.height / 2)) / Math.max(110, window.innerHeight * 0.14)))
           root.style.setProperty('--astra-look-x', x.toFixed(2))
           root.style.setProperty('--astra-look-y', y.toFixed(2))
         }
+        const update = () => {
+          frame = 0
+          if (lastEvent === undefined) return
+          aim(lastEvent.clientX, lastEvent.clientY)
+        }
         const onMove = event => {
+          if (typing) return
           lastEvent = event
           if (frame === 0) frame = requestAnimationFrame(update)
         }
         window.addEventListener('pointermove', onMove, { passive: true })
+        let typingInterval = 0
+        if (typing) {
+          const lookAtInput = () => {
+            const composer = document.querySelector('.JZLxKW_card')
+            if (composer === null) return
+            const target = composer.getBoundingClientRect()
+            if (target.width === 0 || target.height === 0) return
+            aim(target.left + target.width / 2, target.top + target.height / 2)
+          }
+          lookAtInput()
+          typingInterval = setInterval(lookAtInput, 260)
+        }
         return () => {
           window.removeEventListener('pointermove', onMove)
           if (frame !== 0) cancelAnimationFrame(frame)
+          if (typingInterval !== 0) clearInterval(typingInterval)
           root.style.removeProperty('--astra-look-x')
           root.style.removeProperty('--astra-look-y')
         }
-      }, [reducedMotion])
+      }, [reducedMotion, typing])
 
       const stateLabel = translate(
-        launching
-          ? 'botLaunch'
-          : showcase
-            ? 'botShowcase'
-            : 'bot' + state[0].toUpperCase() + state.slice(1)
+        showcase
+          ? 'botShowcase'
+          : 'bot' + state[0].toUpperCase() + state.slice(1)
       ) + (showcase && comboLabel !== null ? ' · ' + translate(comboLabel) : '')
       const name = translate('botName')
       const label = name + ' · ' + stateLabel
@@ -3517,12 +3887,34 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           setEmote(current => (current !== null && current.id === id ? null : current))
         }, kind === 'z' ? 2500 : 1600)
       }
+      const botSpot = typing && typingSpot !== null
+        ? typingSpot
+        : (boredSpot !== null ? boredSpot : roam)
+
+      React.useEffect(() => {
+        const spot = botSpot
+        const previous = lastSpotRef.current
+        lastSpotRef.current = spot == null ? null : spot
+        if (reducedMotion || spot == null) return undefined
+        const from = previous == null ? { right: 10, bottom: 10 } : previous
+        const distance = Math.hypot(spot.right - from.right, spot.bottom - from.bottom)
+        if (distance < 110) return undefined
+        if (burnTimer.current !== 0) clearTimeout(burnTimer.current)
+        const lowFuel = Math.random() < 0.22
+        setBurn(lowFuel ? 'sputter' : 'jet')
+        burnTimer.current = setTimeout(() => {
+          burnTimer.current = 0
+          setBurn(null)
+        }, lowFuel ? 980 : 1300)
+        return undefined
+      }, [botSpot, reducedMotion])
+
       return h(
         'div',
         {
           className: 'astra-bot',
           ref: rootRef,
-          style: roam === null ? undefined : { right: roam.right + 'px', bottom: roam.bottom + 'px' },
+          style: botSpot === null ? undefined : { right: botSpot.right + 'px', bottom: botSpot.bottom + 'px' },
           'data-state': state,
           'data-open': open ? 'true' : 'false',
           'data-hop': hopping ? 'true' : 'false',
@@ -3530,6 +3922,9 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           'data-showcase': showcase ? 'true' : 'false',
           'data-calm': calm ? 'true' : 'false',
           'data-wake': waking ? 'true' : 'false',
+          'data-typing': typing ? 'true' : 'false',
+          'data-bored': boredom === null ? 'false' : boredom,
+          'data-thrust': burn === null ? 'false' : burn,
           'data-action': action
         },
         h('span', {
@@ -3545,6 +3940,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           h('span', { className: 'astra-bot__ring' })
         ),
         h('span', { className: 'astra-bot__holo', 'aria-hidden': 'true' }),
+        h('span', { className: 'astra-bot__barrier', 'aria-hidden': 'true' }),
         burst === null ? null : h(
           'span',
           { className: 'astra-bot__burst', key: 'burst-' + burst.id, 'aria-hidden': 'true' },
@@ -3692,12 +4088,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
       const [celebrating, setCelebrating] = React.useState(false)
       const [launchTick, setLaunchTick] = React.useState(0)
+      const [typingTick, setTypingTick] = React.useState(0)
       const previous = React.useRef({ id: activeSessionId, running })
 
       React.useEffect(() => {
-        const listener = () => setLaunchTick(tick => tick + 1)
-        launchListeners.add(listener)
-        return () => { launchListeners.delete(listener) }
+        const launchListener = () => setLaunchTick(tick => tick + 1)
+        const typingListener = () => setTypingTick(tick => tick + 1)
+        launchListeners.add(launchListener)
+        typingListeners.add(typingListener)
+        return () => {
+          launchListeners.delete(launchListener)
+          typingListeners.delete(typingListener)
+        }
       }, [])
 
       React.useEffect(() => {
@@ -3724,7 +4126,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         React.Fragment,
         null,
         h('div', { className: 'astra-vignette', 'aria-hidden': 'true' }),
-        h(AstraBot, { t, state, reducedMotion, launchTick })
+        h(AstraBot, { t, state, reducedMotion, launchTick, typingTick })
       )
     }
 
