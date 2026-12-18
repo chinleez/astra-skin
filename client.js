@@ -836,7 +836,7 @@ window.__ModuleLoader__.load({
             const sceneScores = new Map(Object.entries({
               eclipse:   [[220, 146], [98, 73, 147], [294, 440]],
               meteors:   [[-1700, -740], [1244, 416, 988, 622], [-900, -220]],
-              flare:     [[165, 330], [-320, -1900, 492], [523, 196]],
+              flare:     [[165, 196], [330, 392], [247, 196]],
               nova:      [[392, 784], [-2200, -96, 92], [1318, 659]],
               lens:      [[494, 523], [659, 622, 660], [392, 371]],
               rift:      [[-180, -840], [980, 132, -940], [277, 98]],
@@ -975,7 +975,8 @@ window.__ModuleLoader__.load({
                     const at = [.12, .55, .84][i]
                     const subtle = name === 'echo' || name === 'veil'
                     const length = subtle ? 1.65 : name === 'beacon' ? .21 : .78
-                    voice(at, length, from, to, (i === 1 ? .88 : .48) * (subtle ? .65 : 1), length > 1 ? .38 : .12)
+                    const gain = name === 'flare' ? .32 : subtle ? .65 : 1
+                    voice(at, length, from, to, (i === 1 ? .88 : .48) * gain, length > 1 ? .38 : .12)
                     accents.forEach((hz, j) => voice(at + (j+1)*.028, .36, hz, hz*(hz < 0 ? .2 : .96), .45))
                   })
                 }
@@ -2233,16 +2234,17 @@ window.__ModuleLoader__.load({
               break
             }
             case 'flare': {
-              const h = 15+62*Math.exp(-phase*phase*2)
-              halo(0, 50, 94, gold, .64)
-              for (let i = 0; i < 14; i++) {
-                ctx.beginPath(); ctx.moveTo(-37+i, 27)
-                ctx.bezierCurveTo(-72+i*4, 8-h, 52+sin(time+i)*22, -h*.94, 38-i, 27)
-                paint(i%3 ? '#ff8c59' : gold, .72, 1.1)
-              }
-              oval(0, 98, 110, 80, '#401c26', 1, 0, 0, PI, tau)
-              oval(0, 98, 110, 80, gold, .9, 2, 0, PI, tau)
-              halo(-30, 21, 26, gold)
+              const rise = ease(.39, peak) * (1-ease(peak, .81))
+              const radius = 8 + 2*sin(PI*p)
+              const surface = ctx.createRadialGradient(-3,-4,0,0,0,radius)
+              surface.addColorStop(0, '#fff1d3')
+              surface.addColorStop(.68, '#eab17a')
+              surface.addColorStop(1, '#a86445')
+              halo(0,0,30+8*rise,gold,.16+.08*rise)
+              oval(0,0,radius,radius,surface,.85)
+              const angle = -2.35 + .48*p
+              halo(radius*cos(angle),radius*sin(angle),4+9*rise,gold,.12+.58*rise)
+              oval(0,0,radius+.6,radius+.6,'#ffebc9',.66*rise,.85,0,angle-.38,angle+.38)
               break
             }
             case 'nova': {
@@ -7235,6 +7237,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
 
       React.useEffect(() => {
         if (!watching || reducedMotion) return
+        if (encounter.event.id === 'flare') return // Just follow the distant light with the eyes.
         const reactions = {
           sky: ['telescope','stargaze'], anomaly: ['scan','glitch'],
           transit: ['glance','wave'], combat: ['power','ripple'],

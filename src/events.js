@@ -134,16 +134,17 @@
           break
         }
         case 'flare': {
-          const h = 15+62*Math.exp(-phase*phase*2)
-          halo(0, 50, 94, gold, .64)
-          for (let i = 0; i < 14; i++) {
-            ctx.beginPath(); ctx.moveTo(-37+i, 27)
-            ctx.bezierCurveTo(-72+i*4, 8-h, 52+sin(time+i)*22, -h*.94, 38-i, 27)
-            paint(i%3 ? '#ff8c59' : gold, .72, 1.1)
-          }
-          oval(0, 98, 110, 80, '#401c26', 1, 0, 0, PI, tau)
-          oval(0, 98, 110, 80, gold, .9, 2, 0, PI, tau)
-          halo(-30, 21, 26, gold)
+          const rise = ease(.39, peak) * (1-ease(peak, .81))
+          const radius = 8 + 2*sin(PI*p)
+          const surface = ctx.createRadialGradient(-3,-4,0,0,0,radius)
+          surface.addColorStop(0, '#fff1d3')
+          surface.addColorStop(.68, '#eab17a')
+          surface.addColorStop(1, '#a86445')
+          halo(0,0,30+8*rise,gold,.16+.08*rise)
+          oval(0,0,radius,radius,surface,.85)
+          const angle = -2.35 + .48*p
+          halo(radius*cos(angle),radius*sin(angle),4+9*rise,gold,.12+.58*rise)
+          oval(0,0,radius+.6,radius+.6,'#ffebc9',.66*rise,.85,0,angle-.38,angle+.38)
           break
         }
         case 'nova': {

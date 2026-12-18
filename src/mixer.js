@@ -35,7 +35,7 @@
       const sceneScores = new Map(Object.entries({
         eclipse:   [[220, 146], [98, 73, 147], [294, 440]],
         meteors:   [[-1700, -740], [1244, 416, 988, 622], [-900, -220]],
-        flare:     [[165, 330], [-320, -1900, 492], [523, 196]],
+        flare:     [[165, 196], [330, 392], [247, 196]],
         nova:      [[392, 784], [-2200, -96, 92], [1318, 659]],
         lens:      [[494, 523], [659, 622, 660], [392, 371]],
         rift:      [[-180, -840], [980, 132, -940], [277, 98]],
@@ -174,7 +174,8 @@
               const at = [.12, .55, .84][i]
               const subtle = name === 'echo' || name === 'veil'
               const length = subtle ? 1.65 : name === 'beacon' ? .21 : .78
-              voice(at, length, from, to, (i === 1 ? .88 : .48) * (subtle ? .65 : 1), length > 1 ? .38 : .12)
+              const gain = name === 'flare' ? .32 : subtle ? .65 : 1
+              voice(at, length, from, to, (i === 1 ? .88 : .48) * gain, length > 1 ? .38 : .12)
               accents.forEach((hz, j) => voice(at + (j+1)*.028, .36, hz, hz*(hz < 0 ? .2 : .96), .45))
             })
           }

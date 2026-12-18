@@ -5522,6 +5522,7 @@ body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: br
 
       React.useEffect(() => {
         if (!watching || reducedMotion) return
+        if (encounter.event.id === 'flare') return // Just follow the distant light with the eyes.
         const reactions = {
           sky: ['telescope','stargaze'], anomaly: ['scan','glitch'],
           transit: ['glance','wave'], combat: ['power','ripple'],
