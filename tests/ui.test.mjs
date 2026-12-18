@@ -33,7 +33,7 @@ class FakeAudioContext {
   }
   resume() { this.state = 'running'; return Promise.resolve() }
   close() { this.state = 'closed'; return Promise.resolve() }
-  createGain() { return { gain: param(1), connect() {} } }
+  createGain() { return { context: this, gain: param(1), connect() {} } }
   createOscillator() {
     const o = { type: 'sine', frequency: param(440), detune: param(0), connect() {}, start(t) { this.startedAt = t }, stop(t) { this.stoppedAt = t } }
     audio.oscillators.push(o)
@@ -282,6 +282,9 @@ await ok('double-click keeps one click cue, skips the second, and adds the showc
   })
   assert.equal(botEl().props['data-showcase'], 'true')
   assert.equal(oscCount() - before, 7, 'one 2-tone click cue + 5-tone showcase intro; second click muted')
+  await act(async () => { await new Promise(r => setTimeout(r, 490)) })
+  assert.equal(botEl().props['data-action'], 'curious')
+  assert.ok(oscCount() - before > 7, 'first action has a cue after the intro')
 })
 
 await ok('the love action emits floating heart particles', async () => {
@@ -373,6 +376,32 @@ await ok('a long quiet spell lets A7 get bored and doze off', async () => {
   }
   assert.equal(botEl().props['data-bored'], 'doze', 'the first bored scene is a doze')
   assert.equal(botEl().props['data-action'], 'sleepy', 'the doze scene plays sleepy')
+})
+
+await ok('a manual shot sounds at launch and impact, with mute guarding both', async () => {
+  await act(async () => { windowMock.dispatch('pointermove') })
+  const fire = () => byClass('astra-bot__bubble-volley')[0].props.onClick({stopPropagation() {}})
+  await act(async () => { fire() })
+  const attack = () => byClass('astra-bot__weapon-reticle')[0].props.onAnimationStart()
+  const impact = () => byClass('astra-bot__weapon-impact')[0].props.onAnimationStart()
+  const before = oscCount()
+  attack()
+  const mid = oscCount()
+  assert.ok(mid > before)
+  impact()
+  assert.ok(oscCount() > mid)
+  await act(async () => { fire() })
+  await act(async () => { byClass('astra-bot__bubble-sound')[0].props.onClick({stopPropagation() {}}) })
+  await act(async () => { await new Promise(r => setTimeout(r, 100)) })
+  const muted = oscCount()
+  attack()
+  impact()
+  byClass('astra-comet')[0].props.onAnimationIteration({animationName: 'astra-pass'})
+  assert.equal(oscCount(), muted)
+  await act(async () => { byClass('astra-bot__bubble-sound')[0].props.onClick({stopPropagation() {}}) })
+  const restored = oscCount()
+  byClass('astra-comet')[0].props.onAnimationStart({animationName: 'astra-pass'})
+  assert.ok(oscCount() > restored)
 })
 
 await ok('reduced motion leaves auto-combo action cues silent', async () => {
@@ -477,6 +506,28 @@ await ok('live subagents deploy a mini A7 crew on a carrier and recall them on c
   childStatus = null
   await act(async () => { renderer.unmount() })
   renderer = null
+})
+
+await ok('a full formation keeps five distinct positions and counts additional agents', async () => {
+  const byId = { ...sessionsState.byId }
+  for (let i = 0; i < 7; i++) {
+    const id = 'worker-' + i
+    byId[id] = { id, parentId: 's1', origin: 'subagent', running: true, retainedBy: {} }
+  }
+  const props = { ...overlayProps, useSessions: select => select({ byId }) }
+  await act(async () => { renderer = TestRenderer.create(React.createElement(Overlay, props)) })
+  const positions = byClass('astra-mini').map(node => {
+    const style = node.props.style
+    return [parseFloat(style['--crew-x']), parseFloat(style['--crew-y'])]
+  })
+  assert.equal(positions.length, 5)
+  assert.equal(byClass('astra-crew__more')[0].props.children, '+2')
+  positions.forEach(([x, y], index) => {
+    for (const [otherX, otherY] of positions.slice(index + 1)) {
+      assert.ok(Math.hypot(x - otherX, y - otherY) >= 54, 'mini halos have clearance')
+    }
+  })
+  await act(async () => { renderer.unmount() })
 })
 
 console.log(`\n${passed} UI wiring checks passed.`)

@@ -28,6 +28,11 @@ for (const name of ['travelJet', 'travelSputter', 'travelWormhole', 'travelShip'
   assert.ok(cueKeys.has(name), `cue for travel ${name}`)
 }
 const totalCues = [...cueKeys]
+const armory = new Function(source.slice(source.indexOf('    const BOT_ARSENAL ='), start) +
+  '\nreturn { weapons: BOT_ARSENAL, impacts: BOT_WEAPON_CUES, travel: BOT_TRAVEL_CUES }')()
+for (const cue of [...Object.values(armory.travel), ...Object.values(armory.impacts), 'escape', 'comet', 'crewJoin', 'crewDock']) {
+  assert.ok(cueKeys.has(cue), `missing effect sound: ${cue}`)
+}
 const unusedActions = actionNames.filter(n => !cueKeys.has('action:' + n))
 assert.deepEqual(unusedActions, [], 'no action is missing a cue')
 
@@ -93,11 +98,11 @@ class FakeAudioContext {
   }
   resume() { this.resumeCount += 1; this.state = 'running'; return Promise.resolve() }
   close() { this.state = 'closed'; return Promise.resolve() }
-  createGain() { return connectable({ gain: new Param(1) }) }
+  createGain() { return connectable({ context: this, gain: new Param(1) }) }
   createOscillator() {
     const osc = connectable({ type: 'sine', frequency: new Param(440), detune: new Param(0) })
     osc.start = t => { assert.ok(finite(t) && t >= 0, 'osc start finite'); osc.startedAt = t }
-    osc.stop = t => { assert.ok(finite(t) && t > osc.startedAt, 'osc stop after start'); osc.stoppedAt = t }
+    osc.stop = t => { assert.ok(finite(t) && t >= 0 && (osc.stoppedAt !== undefined || t > osc.startedAt), 'valid initial stop or cancellation'); osc.stoppedAt = t }
     reg.oscillators.push(osc)
     return osc
   }
@@ -227,6 +232,37 @@ ok('every cue schedules valid audio and stays short and quiet', () => {
     assert.ok(latest <= 3.0, `${name}: cue ends within 3s (was ${latest.toFixed(2)})`)
     assert.ok(reg.oscillators.length + reg.sources.length <= 24, `${name}: bounded voice count`)
   }
+})
+
+ok('each weapon has a distinct attack and a separate impact', () => {
+  const signatures = new Set()
+  for (const spec of armory.weapons) {
+    reset()
+    const { sound, window } = load()
+    sound.install()
+    window.dispatch('pointerdown')
+    const shot = { ...spec, dx: 240, hit: 300 }
+    sound.play('fire', .72, shot)
+    const count = reg.oscillators.length
+    assert.ok(count > 0, spec.id)
+    signatures.add(JSON.stringify(reg.oscillators.map(o => [o.type, o.frequency.events])))
+    sound.play(armory.impacts[spec.kind], .72, shot)
+    assert.ok(reg.oscillators.length > count + 1, spec.id + ' impact')
+  }
+  assert.equal(signatures.size, 28)
+})
+
+ok('interrupting a swarm fades the first voice and cancels the remaining four', () => {
+  reset()
+  const { sound, window } = load()
+  sound.install()
+  window.dispatch('pointerdown')
+  const stop = sound.play('fire', .72, { id: 'swarm', hit: 800, dx: 250 })
+  reg.contexts[0].currentTime = .09
+  stop()
+  assert.equal(reg.oscillators.length, 5)
+  assert.ok(reg.oscillators[0].stoppedAt <= .106)
+  for (const voice of reg.oscillators.slice(1)) assert.ok(voice.stoppedAt < voice.startedAt)
 })
 
 ok('same cue is throttled within 60ms and allowed after it', () => {
@@ -365,5 +401,5 @@ ok('ambient scale attenuates a cue proportionally', () => {
   assert.ok(soft < full * 0.65 && soft > full * 0.45, `0.55 scale halves the envelope (${soft} vs ${full})`)
 })
 
-console.log(`\n${passed} checks passed. Cues covered: ${totalCues.length} (${actionNames.length} actions + ${systemCues.length} system cues).`)
+console.log(`\n${passed} checks passed. ${totalCues.length} cues and ${armory.weapons.length} weapon attacks covered.`)
 console.log('Cue names:', totalCues.join(', '))

@@ -560,7 +560,7 @@ window.__ModuleLoader__.load({
       wormhole: 'travelWormhole',
       ship: 'travelShip',
       blink: 'travelBlink',
-      warp: 'warp'
+      warp: 'travelWarp'
     }
 
     /* ------------------------------------------------------------------
@@ -574,6 +574,25 @@ window.__ModuleLoader__.load({
      * ------------------------------------------------------------------ */
     const SOUND_PREF_KEY = 'astra-skin.sound'
     const SOUND_MASTER = 0.72
+
+    // Start Hz, end Hz, pulse count, oscillator shape. Each weapon has a
+    // different attack. The target's animation starts the second sound.
+    const WEAPON_VOICES = {
+      photon: [1120, 2260, 1, 'sine'], ion: [740, 250, 2, 'triangle'],
+      rail: [188, 56, 1, 'sawtooth'], phase: [528, 1520, 3, 'sine'],
+      cross: [1480, 660, 2, 'sine'], orbital: [196, 980, 1, 'triangle'],
+      barrage: [670, 230, 5, 'triangle'], swarm: [320, 940, 5, 'sine'],
+      torpedo: [110, 320, 1, 'triangle'], scatter: [1280, 490, 4, 'sawtooth'],
+      nova: [390, 1046, 2, 'sine'], gamma: [1540, 265, 3, 'triangle'],
+      flare: [440, 1320, 1, 'sawtooth'], meteor: [260, 82, 3, 'triangle'],
+      emp: [990, 125, 2, 'square'], curve: [210, 630, 2, 'sine'],
+      blackhole: [118, 43, 1, 'sine'], singularity: [185, 740, 2, 'triangle'],
+      shield: [523, 784, 3, 'sine'], field: [880, 443, 2, 'triangle'],
+      freeze: [1760, 1750, 3, 'sine'], zero: [2100, 1100, 1, 'sine'],
+      decoy: [650, 1300, 4, 'triangle'], cloak: [932, 180, 1, 'sine'],
+      drone: [384, 515, 5, 'triangle'], nanite: [1047, 1568, 4, 'sine'],
+      cannon: [145, 783, 1, 'sawtooth'], rift: [824, 74, 3, 'sawtooth']
+    }
 
     function createAstraSound() {
       let audio = null
@@ -704,6 +723,17 @@ window.__ModuleLoader__.load({
         route(level, send, pan)
         osc.start(start)
         osc.stop(end + 0.03)
+        return () => {
+          const now = level.context.currentTime
+          if (now >= end) return
+          if (now < start) {
+            osc.stop(now)
+            return
+          }
+          level.gain.cancelAndHoldAtTime(now)
+          level.gain.linearRampToValueAtTime(.0001, now + .012)
+          osc.stop(now + .015)
+        }
       }
 
       /* Filtered white noise for whooshes and air. */
@@ -972,6 +1002,21 @@ window.__ModuleLoader__.load({
           ping(0.34, 1568, 0.5, 0.035)
           say(0.5, 660, 1320, 0.12, { gain: 0.055 })
         },
+        escape() {
+          tone({ freq: 150, to: 380, dur: .83, attack: .2, gain: .042 })
+          say(.88, 690, 170, .19, { gain: .065 })
+          ping(1.09, 784, .32, .028)
+        },
+        comet() {
+          whisk(0, .65, 2400, 440, .042, 1.8)
+          tone({ freq: 1175, to: 392, pan: .38, dur: .58, gain: .028, attack: .1 })
+          tone({ at: .22, freq: 740, to: 330, pan: -.42, dur: .68, gain: .024, attack: .12 })
+        },
+        travelWarp() {
+          tone({ freq: 92, to: 620, dur: .52, gain: .065, attack: .08 })
+          whisk(.18, .78, 175, 2800, .05, .85)
+          bell(.87, 987, .47, .026)
+        },
         travelJet() {
           whisk(0, 0.42, 260, 2500, 0.055, 0.95)
           tone({ freq: 155, to: 340, dur: 0.32, gain: 0.05, type: 'triangle', send: 0.22 })
@@ -1047,6 +1092,14 @@ window.__ModuleLoader__.load({
           ping(0.25, 1320, 0.3, 0.025)
           whisk(0, 0.3, 900, 2200, 0.025, 1.3)
         },
+        crewJoin() {
+          say(0, 588, 880, .12, { gain: .048 })
+          ping(.12, 1320, .32, .025)
+        },
+        crewDock() {
+          say(0, 784, 392, .21, { gain: .045 })
+          ping(.2, 523, .38, .028)
+        },
         crewDeploy() {
           tone({ freq: 62, to: 118, dur: 1.65, gain: 0.065, type: 'sine', attack: 0.2, send: 0.25 })
           whisk(0, 1.15, 90, 950, 0.042, 0.75)
@@ -1080,7 +1133,7 @@ window.__ModuleLoader__.load({
       }
 
       /* `scale` lets ambient combo chirps stay softer than direct feedback. */
-      function play(name, scale) {
+      function play(name, scale, shot) {
         if (!installed || !enabled) return
         if (!unlocked) {
           if (!hasStickyActivation()) return
@@ -1101,9 +1154,24 @@ window.__ModuleLoader__.load({
         if (now - (lastPlayed.get(name) || 0) < 60) return
         lastPlayed.set(name, now)
         const cue = CUES[name]
-        if (typeof cue !== 'function') return
+        if (typeof cue !== 'function' && !(name === 'fire' && shot)) return
         try {
           voiceScale = typeof scale === 'number' && scale > 0 && scale <= 1 ? scale : 1
+          if (shot) {
+            const [freq, to, pulses, type] = WEAPON_VOICES[shot.id]
+            const pan = Math.max(-.65, Math.min(.65, shot.dx / 1000))
+            if (name === 'fire') {
+              const beat = shot.hit / (1000 * pulses)
+              const stops = []
+              for (let i = 0; i < pulses; i++) {
+                stops.push(tone({ at: i * beat, freq: freq * (1 + i * .065), to, type,
+                  dur: Math.min(.38, beat * 1.16), gain: type === 'sine' ? .072 : .036,
+                  pan: pan * i / pulses, send: .18 }))
+              }
+              return () => stops.forEach(stop => stop())
+            }
+            tone({ freq: to, to: freq * .5, dur: .21, gain: .035, pan, send: .38 })
+          }
           cue()
         } catch (error) {
           /* an audio failure must never disturb the interface */
@@ -1207,9 +1275,221 @@ window.__ModuleLoader__.load({
 
     const astraSound = createAstraSound()
 
+    // The two atlas images have independent timelines, with no React frame updates.
+    function chartImage(width, height, artwork) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" fill="none">${artwork}</svg>`
+      return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
+    }
+
+    const stars = chartImage(647, 503, Array.from({ length: 192 }, (_, i) => {
+      const x = 4 + (i * 137 + i * i * 13) % 639
+      const y = 4 + (i * 251 + i * i * 23) % 495
+      return `<circle cx="${x}" cy="${y}" r="${i % 11 ? 0.55 : 1}" fill="${i % 7 ? '#9edfff' : '#ffcd93'}" opacity="${0.12 + (i % 5) * 0.075}"/>`
+    }).join(''))
+
+    // Project turbulent cloud belts onto a sphere once at load. The light is
+    // behind its upper right limb, with blue scattering along the terminator.
+    function renderSky() {
+      const canvas = document.createElement('canvas')
+      const size = 384
+      canvas.width = canvas.height = size
+      const ctx = canvas.getContext?.('2d')
+      if (!ctx) return { world: '', nebula: '' }
+      const pixels = ctx.createImageData(size, size)
+      const data = pixels.data
+      let seed = 71423
+      const table = Float32Array.from({ length: 256 * 256 }, () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+        return seed / 4294967296 - .5
+      })
+      const sample = (x, y) => table[(x & 255) + ((y & 255) << 8)]
+      const smooth = t => t * t * (3 - 2 * t)
+      const mix = (a, b, t) => a + (b - a) * t
+      function noise(x, y) {
+        const i = Math.floor(x), j = Math.floor(y)
+        const u = smooth(x - i), v = smooth(y - j)
+        return mix(mix(sample(i,j), sample(i+1,j), u), mix(sample(i,j+1), sample(i+1,j+1), u), v)
+      }
+      for (let row = 0; row < size; row++) {
+        const y = (2 * row + 1) / size - 1
+        for (let col = 0; col < size; col++) {
+          const x = (2 * col + 1) / size - 1
+          const z2 = 1 - x*x - y*y
+          if (z2 <= 0) continue
+          const z = Math.sqrt(z2)
+          const u = Math.atan2(x, z), v = Math.asin(.97*y + .243*z)
+          const bend = noise(5*u, 8*v) + .25*noise(17*u, 23*v) + .08*noise(50*u, 58*v)
+          const latitude = v + bend*.082
+          const bands = noise(u*2, latitude*24) + .5*noise(5*u, latitude*84) + .3*noise(30*u, latitude*190)
+          const light = Math.max(0, .37*x - .81*y - .44*z)
+          const rim = Math.pow(1-z, 4)
+          const sun = Math.pow(light, .65) * (1 + bands*.68 + .14*bend)
+          const haze = rim * (.2 + light) + .08*Math.max(0,-y)
+          const dusk = Math.max(0, light-.37) * 2
+          const i = (row*size + col)*4
+          data[i] = 4 + 32*sun + 184*haze + 147*dusk
+          data[i+1] = 10 + 108*sun + 203*haze + 71*dusk
+          data[i+2] = 26 + 176*sun + 238*haze + 12*bands
+          data[i+3] = 255
+        }
+      }
+      ctx.putImageData(pixels, 0, 0)
+      const world = canvas.toDataURL('image/webp', .94)
+
+      // Fold noise over itself to build a filament of gas separated by dust lanes.
+      canvas.width = 832
+      canvas.height = 448
+      const sky = ctx.createImageData(canvas.width, canvas.height)
+      for (let j = 0; j < sky.height; j++) {
+        for (let i = 0; i < sky.width; i++) {
+          const x = i/sky.width, y = j/sky.height
+          const u = x*8, v = y*5
+          const warp = noise(u,v) + .38*noise(u*3,v*3) + .14*noise(u*9,v*9)
+          const lane = y - .91 + .62*x + .12*Math.sin(7*x) + warp*.27
+          const dust = noise(15*u, 22*lane) + .48*noise(36*u, 66*lane)
+          const density = Math.exp(-Math.abs(lane)*10) * Math.min(1, Math.abs(warp+.18*dust)*2.7)
+          const glow = density * (.13 + 1.85*Math.abs(x-.5)) * Math.sin(y*Math.PI)
+          const k = (j*sky.width+i)*4
+          sky.data[k] = 6 + glow*mix(24, 64, smooth(x))
+          sky.data[k+1] = 12 + glow*(38 + 48*Math.abs(dust))
+          sky.data[k+2] = 24 + glow*(110 + 28*dust)
+          sky.data[k+3] = 255
+        }
+      }
+      ctx.putImageData(sky, 0, 0)
+      // Concentrate tiny hot and cool stars in the gas, away from the text column.
+      for (let i = 0; i < 2400; i++) {
+        const x = table[i] + .5
+        const y = .91 - .62*x - .12*Math.sin(7*x) + table[i+3200]*.33 + table[i+6200]*.12
+        const size = i%47 === 0 ? 1.05 : .55
+        ctx.globalAlpha = (.35 + table[i+9000]*.55) * Math.abs(x-.5)*2
+        ctx.fillStyle = i%8 === 0 ? '#ffd6ac' : '#b5deff'
+        ctx.fillRect(x*sky.width, y*sky.height, size, size)
+      }
+      return { world, nebula: canvas.toDataURL('image/webp', .93) }
+    }
+
+    function atlas(moving, opacity) {
+      const loop = (tag, attrs) => moving ? `<${tag} ${attrs} repeatCount="indefinite"/>` : ''
+      const spin = seconds => loop('animateTransform', `attributeName="transform" type="rotate" from="0" to="${Math.sign(seconds) * 360}" dur="${Math.abs(seconds)}s"`)
+      const pulse = seconds => loop('animate', `attributeName="opacity" values=".32;1;.32" dur="${seconds}s"`)
+      // Local traffic stays in the illustrated margins. Heading follows the tangent.
+      const traffic = (path, seconds, offset, type) => {
+        if (!moving) return ''
+        const craft = type === 'freighter' ? `
+          <path fill="#7292b1" d="M-20-4H7L18 0 7 4H-20Z"/>
+          <path fill="#203445" stroke="#93bccf" stroke-width=".6" d="M-16-6h7V6h-7ZM-6-6h7V6h-7Z"/>
+          <path stroke="#ffc388" stroke-width="2" d="M-21-3v6M6 0h6"/>` : `
+          <path fill="#7794b2" d="M14 0-8-7-5-2-10 0-5 2-8 7Z"/>
+          <path fill="#d1faff" d="M14 0-6-2-2 0Z"/><path fill="#0a1e39" d="M14 0-6 2-2 0Z"/>`
+        const fleet = type === 'wing' ? [[0,0,.72],[-23,-13,.52],[-24,13,.52]] : [[0,0,1]]
+        return `<g stroke="none">${loop('animateMotion', `path="${path}" rotate="auto" dur="${seconds}s" begin="-${offset}s"`)}
+          ${loop('animate', `attributeName="opacity" values="0;.9;.9;0" keyTimes="0;.14;.86;1" dur="${seconds}s" begin="-${offset}s"`)}
+          ${fleet.map(([x,y,s]) => `<g transform="translate(${x} ${y}) scale(${s})">
+            <path fill="${type === 'freighter' ? '#ffbd75' : '#76e5ff'}" opacity=".48" d="M-69 0-7-1.6V1.6Z"/>
+            ${craft}<ellipse cx="${type === 'freighter' ? -22 : -9}" rx="4" ry="1.25" fill="#e8fdff">${pulse(.8)}</ellipse>
+          </g>`).join('')}</g>`
+      }
+      const beacons = Array.from({length: 20}, (_, i) => {
+        const x = 18 + i*193 % 360, y = 24 + i*i*43 % 427
+        return `<g transform="translate(${x} ${y}) scale(${.32 + i%4*.19})" fill="${i%3 ? '#86cbff' : '#ffcb92'}" stroke="none">
+          ${pulse(2.3 + i%6)}<circle r="5" opacity=".1"/><path d="M0-6 1-1 7 0 1 1 0 6-1 1-7 0-1-1Z"/></g>`
+      }).join('')
+      const planet = chartImage(400, 480, `
+      <defs>
+        <clipPath id="disk"><circle r="94"/></clipPath>
+        <radialGradient id="sun"><stop stop-color="white"/><stop offset=".09" stop-color="#fff1cf" stop-opacity=".95"/><stop offset=".28" stop-color="#ffb778" stop-opacity=".33"/><stop offset="1" stop-color="#fa7956" stop-opacity="0"/></radialGradient>
+        <g id="rings" fill="none" stroke="url(#dust)">
+          ${Array.from({length: 32}, (_, i) => {
+            const r = 115 + i*2.55
+            return `<ellipse rx="${r}" ry="${r*.229}" stroke-width="${i%4===0 ? 2.4 : .85}" opacity="${i===17 || i===18 ? 0 : .14 + .56*Math.sin(i*3.8)**2}"/>`
+          }).join('')}
+        </g>
+        <clipPath id="front"><rect x="-200" y="0" width="400" height="60"/></clipPath>
+        <radialGradient id="air">
+          <stop offset=".35" stop-color="#38c8ff" stop-opacity=".32"/>
+          <stop offset=".63" stop-color="#217ced" stop-opacity=".09"/>
+          <stop offset="1" stop-color="#453ee5" stop-opacity="0"/>
+        </radialGradient>
+        <radialGradient id="night" cx=".32" cy=".69" r=".75">
+          <stop stop-color="#040b19"/><stop offset=".65" stop-color="#091b34"/>
+          <stop offset=".85" stop-color="#103c67"/><stop offset=".96" stop-color="#328ebb"/>
+          <stop offset="1" stop-color="#bcfcff"/>
+        </radialGradient>
+        <linearGradient id="dust">
+          <stop stop-color="#6478dc" stop-opacity=".22"/><stop offset=".21" stop-color="#97cfff"/>
+          <stop offset=".4" stop-color="#406496"/><stop offset=".72" stop-color="#ffd7ae"/><stop offset=".91" stop-color="#fdba91"/><stop offset="1" stop-color="#acfaff" stop-opacity=".42"/>
+        </linearGradient>
+      </defs>
+      ${beacons}
+      ${traffic('M-40 158Q186 -14 460 182', 17, 6, 'wing')}
+      <g transform="translate(200 232)" stroke="#74dafa" opacity="${opacity}">
+        <circle r="196" fill="url(#air)" stroke="none">${pulse(7)}</circle>
+        <circle r="149" stroke-opacity=".36" stroke-width=".7" stroke-dasharray="154 12 25 60">${spin(54)}</circle>
+        <circle r="166" stroke-opacity=".39" stroke-width="4" stroke-dasharray=".75 13.74 1 13.5 1 13.5 1 102">${spin(-78)}</circle>
+        <g transform="rotate(-28)" stroke="url(#dust)">
+          <use href="#rings"/>
+          <ellipse rx="166" ry="38" stroke="#ccfbff" stroke-width="2" stroke-linecap="round" pathLength="100" stroke-dasharray="3 47">
+            ${loop('animate', 'attributeName="stroke-dashoffset" from="0" to="-100" dur="6s"')}
+          </ellipse>
+          <circle r="94" fill="url(#night)"/>
+          <g clip-path="url(#disk)">
+            <image href="ASTRA_WORLD_TEXTURE" x="-94" y="-94" width="188" height="188">
+              ${loop('animateTransform','attributeName="transform" type="rotate" values="-3;3;-3" dur="24s"')}
+            </image>
+            <path d="M-100 47Q0 77 100 47" stroke="#000513" stroke-width="12" opacity=".55"/>
+          </g>
+          <use href="#rings" clip-path="url(#front)"/>
+          <g transform="translate(42 -84) rotate(28)" stroke="none">
+            <circle r="42" fill="url(#sun)">${pulse(6)}</circle>
+            <ellipse rx="82" ry="1.7" fill="url(#sun)"/>
+            <circle r="2.6" fill="#fff9ef"/>
+          </g>
+        </g>
+        <g>${spin(25)}<circle cx="94" cy="-116" r="8" fill="url(#night)"/>
+          <path d="M54-139A149 149 0 0 1 86-122" stroke="url(#dust)"/></g>
+        <g>${spin(-16)}<circle cx="-105" cy="0" r="3" fill="#ffdaa5" stroke="none"/>
+          <path d="M-105 5A105 105 0 0 0-87 59" stroke="url(#dust)"/></g>
+        <path d="M-85 69l-53 54h-41" stroke-width=".7" opacity=".55"/>
+        <circle cx="-85" cy="69" r="2" fill="#ffcb85" stroke="none"/>
+      </g>
+      ${traffic('M430 300C320 448 116 450 -44 367', 23, 17, 'freighter')}
+      ${traffic('M-55 405Q198 330 443 116', 9, 2, 'interceptor')}`)
+
+      const route = 'M36 337L97 312 160 218 235 239 302 139 355 111'
+      const constellation = chartImage(400, 480, `
+      <g transform="translate(400 0) scale(-1 1)">${beacons}</g>
+      ${traffic('M440 75Q268 48 -44 310', 12, 4, 'interceptor')}
+      ${traffic('M-45 396Q210 399 455 256', 16, 11, 'wing')}
+      ${traffic('M338 512Q185 247 344 -46', 29, 3, 'freighter')}
+      <g stroke="#59bddd" stroke-width=".85">
+        <path d="${route}M160 218L144 156 207 118 302 139M235 239L278 321 356 374" opacity=".48"/>
+        <path d="${route}" pathLength="100" stroke="#a1f7ff" stroke-width="1.6" stroke-dasharray="7 93">
+          ${loop('animate', 'attributeName="stroke-dashoffset" from="7" to="-93" dur="5s"')}
+        </path>
+        ${moving ? `<g>${loop('animateMotion', `path="${route}" dur="5s"`)}<circle r="8" fill="#5aefff" opacity=".18"/><circle r="2.4" fill="white"/></g>` : ''}
+        <path d="M15 410Q280 345 384 44" stroke-dasharray="2 6" opacity=".48"/>
+        <g transform="translate(235 239)">
+          <circle r="25" stroke-dasharray="15 5">${spin(10)}</circle>
+          <circle r="34" stroke-dasharray="1 8">${spin(-18)}</circle>
+          <circle r="16" stroke="#ffc07a" opacity="0">${loop('animate','attributeName="r" from="9" to="68" dur="2.5s"')}${loop('animate','attributeName="opacity" values="0;.85;0" dur="2.5s"')}</circle>
+        </g>
+        <path d="M235 221v36m-18-18h36"/>
+      </g>
+      <path fill="#ffcd88" d="M235 231l2 6 6 2-6 2-2 6-2-6-6-2 6-2Z">${pulse(2.5)}</path>
+      <path stroke="#91e8ff" stroke-linecap="round" stroke-width="4" d="M36 337h.1M97 312h.1M160 218h.1M302 139h.1M355 111h.1M144 156h.1M207 118h.1M278 321h.1M356 374h.1"/>`)
+
+      return `--astra-planet: ${planet}; --astra-route: ${constellation};`
+    }
+
     const CSS = `
 /* The light that laps the composer rim is a registered angle so the gradient
    can interpolate smoothly; without @property it simply stays still. */
+@property --astra-sweep {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
 @property --astra-composer-angle {
   syntax: '<angle>';
   inherits: false;
@@ -1252,8 +1532,8 @@ body[data-ds-dark-theme][data-dsh-astra-skin] {
   --astra-accent-bright: #8cf1ff;
   --astra-line: rgba(105, 222, 255, 0.16);
   --astra-line-strong: rgba(105, 222, 255, 0.30);
-  --astra-grid: rgba(99, 214, 255, 0.034);
-  --astra-grid-major: rgba(99, 214, 255, 0.06);
+  --astra-grid: rgba(99, 214, 255, 0.022);
+  --astra-grid-major: rgba(99, 214, 255, 0.042);
   --astra-glow-a: rgba(43, 160, 230, 0.16);
   --astra-glow-b: rgba(76, 75, 205, 0.11);
   --astra-sidebar-top: #0a1a2c;
@@ -1261,7 +1541,7 @@ body[data-ds-dark-theme][data-dsh-astra-skin] {
   --astra-shadow: rgba(0, 4, 12, 0.62);
   --astra-highlight: rgba(203, 245, 255, 0.07);
   --astra-dock-bg: rgba(8, 22, 38, 0.52);
-  --astra-vignette: rgba(0, 3, 12, 0.48);
+  --astra-vignette: rgba(0, 3, 12, 0.21);
   --astra-ring: rgba(99, 224, 255, 0.19);
   --astra-ring-soft: rgba(99, 224, 255, 0.08);
   --astra-ring-bright: rgba(140, 240, 255, 0.55);
@@ -1289,21 +1569,23 @@ body[data-ds-dark-theme][data-dsh-astra-skin] {
   background-image:
     radial-gradient(ellipse 85% 58% at 88% -8%, var(--astra-glow-a), transparent 64%),
     radial-gradient(ellipse 70% 62% at 4% 108%, var(--astra-glow-b), transparent 64%),
-    radial-gradient(1px 1px at 7% 16%, rgba(201, 244, 255, 0.62) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 23% 61%, rgba(140, 232, 255, 0.43) 50%, transparent 51%),
-    radial-gradient(1px 1px at 39% 29%, rgba(226, 249, 255, 0.48) 50%, transparent 51%),
-    radial-gradient(1.2px 1.2px at 57% 74%, rgba(148, 226, 255, 0.38) 50%, transparent 51%),
-    radial-gradient(1px 1px at 72% 21%, rgba(226, 249, 255, 0.55) 50%, transparent 51%),
-    radial-gradient(1.5px 1.5px at 89% 53%, rgba(140, 232, 255, 0.36) 50%, transparent 51%),
-    radial-gradient(1px 1px at 48% 9%, rgba(207, 244, 255, 0.45) 50%, transparent 51%),
-    radial-gradient(1px 1px at 95% 85%, rgba(194, 239, 255, 0.34) 50%, transparent 51%),
     linear-gradient(var(--astra-grid-major) 1px, transparent 1px),
     linear-gradient(90deg, var(--astra-grid-major) 1px, transparent 1px),
     linear-gradient(var(--astra-grid) 1px, transparent 1px),
     linear-gradient(90deg, var(--astra-grid) 1px, transparent 1px);
-  background-size: auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, auto, 220px 220px, 220px 220px, 44px 44px, 44px 44px;
+  background-size: auto, auto, 220px 220px, 220px 220px, 44px 44px, 44px 44px;
   background-attachment: fixed;
   background-position: center;
+}
+
+body[data-ds-dark-theme][data-dsh-astra-skin]::before {
+  content: '';
+  position: fixed;
+  inset: -4%;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--astra-nebula, none) center / 100% 100% no-repeat;
+  opacity: .72;
 }
 
 body[data-dsh-astra-skin] ::selection {
@@ -1329,6 +1611,8 @@ body[data-dsh-astra-skin] .PIRFFq_rightbarCol {
 
 body[data-dsh-astra-skin] .PIRFFq_sidebarCol {
   background:
+    linear-gradient(transparent, var(--astra-accent-bright), transparent) right var(--astra-sweep) / 2px 23% no-repeat,
+    radial-gradient(ellipse at 0 50%, var(--astra-glow-a), transparent 72%) left var(--astra-sweep) / 100% 40% no-repeat,
     linear-gradient(180deg, var(--astra-sidebar-top), var(--astra-sidebar-bottom)) !important;
   border-right: 1px solid var(--astra-line-strong) !important;
   box-shadow: 1px 0 30px rgba(0, 42, 64, 0.08);
@@ -1344,7 +1628,16 @@ body[data-dsh-astra-skin] .kB3qhq_root {
 }
 
 body[data-dsh-astra-skin] .kiGsTW_root {
-  background: transparent !important;
+  /* Collapse the illustrations as soon as the text column needs the space. */
+  --atlas-width: clamp(0px, 50% - 468px, 400px);
+  ${atlas(false, .24)}
+  background:
+    var(--astra-planet) left 14px top 32% / var(--atlas-width) auto no-repeat,
+    var(--astra-route) right 14px bottom 11% / var(--atlas-width) auto no-repeat !important;
+}
+
+body[data-dsh-astra-skin][data-ds-dark-theme] .kiGsTW_root {
+  ${atlas(false, .9)}
 }
 
 /* Sidebar instrumentation. */
@@ -1358,8 +1651,11 @@ body[data-dsh-astra-skin] .kB3qhq_newSession:hover {
 }
 
 body[data-dsh-astra-skin] .kiGsTW_header {
-  border-bottom-color: var(--astra-line-strong);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--dsw-alias-bg-base) 44%, transparent), transparent);
+  border-bottom-color: var(--astra-line);
+  background:
+    linear-gradient(90deg, transparent, var(--astra-accent), transparent) 76% bottom / 22% 1px no-repeat,
+    repeating-linear-gradient(110deg, var(--astra-line-strong) 0 2px, transparent 2px 6px) 80% bottom / 48px 4px no-repeat,
+    linear-gradient(180deg, var(--dsw-alias-bg-base), transparent);
 }
 
 /* The composer becomes the brightest instrument on the deck: a crisp cyan
@@ -1373,7 +1669,7 @@ body[data-dsh-astra-skin] .JZLxKW_card {
   background-image:
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--dsw-specific-input-major) 92%, white 8%),
+      color-mix(in srgb, var(--dsw-specific-input-major) 94%, var(--astra-accent-bright)),
       var(--dsw-specific-input-major)
     ),
     conic-gradient(
@@ -1382,7 +1678,9 @@ body[data-dsh-astra-skin] .JZLxKW_card {
       color-mix(in srgb, var(--astra-accent-bright) 28%, transparent) 62deg,
       var(--astra-accent-bright) 76deg,
       color-mix(in srgb, var(--astra-accent-bright) 28%, transparent) 90deg,
-      var(--astra-line-strong) 106deg 360deg
+      var(--astra-line-strong) 106deg 212deg,
+      color-mix(in srgb, var(--astra-accent) 65%, #9689ff) 256deg,
+      var(--astra-line-strong) 278deg 360deg
     );
   background-origin: border-box;
   background-clip: padding-box, border-box;
@@ -1391,6 +1689,12 @@ body[data-dsh-astra-skin] .JZLxKW_card {
     0 18px 55px -26px var(--astra-shadow),
     0 0 32px -16px var(--astra-accent);
   animation: astra-composer-flow 7.2s linear infinite;
+  transition: box-shadow 240ms ease;
+}
+
+body[data-dsh-astra-skin] .JZLxKW_card:focus-within {
+  box-shadow: inset 0 1px var(--astra-highlight), inset 0 -12px 32px -22px var(--astra-glow-a),
+    0 12px 38px -14px var(--astra-shadow), 0 0 24px var(--astra-glow-a);
 }
 
 body[data-dsh-astra-skin] .JZLxKW_card::before,
@@ -1403,10 +1707,12 @@ body[data-dsh-astra-skin] .JZLxKW_card:not(.JZLxKW_cardWorkspaceTrigger)::after 
   box-sizing: border-box;
   pointer-events: none;
   border: 0 solid var(--astra-accent-bright);
-  opacity: 0.72;
+  opacity: 0.8;
+  mask-image: radial-gradient(circle at var(--corner), black 18px, transparent 42px);
 }
 
 body[data-dsh-astra-skin] .JZLxKW_card::before {
+  --corner: top left;
   top: -1px;
   left: -1px;
   border-top-width: 1.5px;
@@ -1415,6 +1721,7 @@ body[data-dsh-astra-skin] .JZLxKW_card::before {
 }
 
 body[data-dsh-astra-skin] .JZLxKW_card:not(.JZLxKW_cardWorkspaceTrigger)::after {
+  --corner: bottom right;
   right: -1px;
   bottom: -1px;
   border-right-width: 1.5px;
@@ -1467,7 +1774,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   transform: translate(-50%, -50%);
   border-radius: 50%;
   pointer-events: none;
-  background: conic-gradient(
+  background: repeating-conic-gradient(var(--astra-ring-bright) 0deg .22deg, transparent .22deg 3deg), conic-gradient(
     from 208deg,
     transparent 0 12%,
     color-mix(in srgb, var(--astra-ring-bright) 30%, transparent) 12.7% 14%,
@@ -1475,7 +1782,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
     transparent 21% 100%
   );
   -webkit-mask-image: radial-gradient(circle, transparent 0 47.75%, #000 47.85% 48%, transparent 48.1%);
-  mask-image: radial-gradient(circle, transparent 0 47.75%, #000 47.85% 48%, transparent 48.1%);
+  mask-image: radial-gradient(circle, transparent 0 47.75%, #000 47.85% 48%, transparent 48.1% 62.6%, #000 62.7% 63.6%, transparent 63.7%);
   opacity: 0.8;
 }
 
@@ -1483,9 +1790,112 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-vignette {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   background: radial-gradient(ellipse at center, transparent 56%, var(--astra-vignette) 100%);
 }
+
+/* Tile by a complete period so the two depths never jump at a loop boundary. */
+.astra-stardust {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 15%, #000 65%, transparent calc(100% - 144px));
+}
+.astra-stardust::before, .astra-stardust::after {
+  content: '';
+  position: absolute;
+  inset: 0 -647px -503px 0;
+  background: ${stars} 0 0 / 647px 503px;
+  opacity: .68;
+}
+.astra-stardust::after {
+  inset: -320px 0 0 -412px;
+  background-size: 412px 320px;
+  opacity: .34;
+}
+.astra-vignette[data-signal='working'] { --signal: #5bddff; }
+.astra-vignette[data-signal='waiting'] { --signal: #ffb960; }
+.astra-vignette[data-signal='done'] { --signal: #66ffc1; }
+.astra-vignette::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  color: var(--signal, var(--astra-accent));
+  background: radial-gradient(ellipse 45% 15% at 55% 106%, currentColor, transparent 95%);
+  opacity: .12;
+  transition: color .6s ease;
+}
+.astra-comet {
+  position: absolute;
+  left: 90%;
+  top: 12%;
+  width: min(12vw, 176px);
+  height: 1px;
+  transform-origin: left center;
+  opacity: 0;
+  background: linear-gradient(90deg, white, #86ddff 9%, #7f8fff66 42%, transparent);
+}
+.astra-comet::before {
+  content: '';
+  position: absolute;
+  inset: -1px auto auto -1px;
+  width: 4px;
+  height: 3px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 6px 1px #8ff5ff, 0 0 18px 4px #529aff;
+}
+body[data-dsh-astra-skin]:not([data-ds-dark-theme]) .astra-stardust { filter: brightness(.58); }
+
+@media (prefers-reduced-motion: no-preference) {
+  body[data-dsh-astra-skin] .kiGsTW_root { ${atlas(true, .24)} }
+  body[data-dsh-astra-skin][data-ds-dark-theme] .kiGsTW_root { ${atlas(true, .9)} }
+  .astra-stardust::before { animation: astra-near 74s linear infinite; }
+  .astra-stardust::after { animation: astra-far 116s linear infinite; }
+  .astra-comet { animation: astra-pass 16s 2.8s linear infinite; }
+  .astra-comet:nth-child(2) { left: 43%; top: 21%; width: 86px; animation: astra-pass 11s 7s linear infinite; }
+  .astra-comet:nth-child(3) { left: 39%; top: 45%; width: 125px; animation: astra-pass 19s 10s linear infinite; }
+  .astra-comet:nth-child(4) { left: 92%; top: 35%; width: 74px; animation: astra-pass 13s 14s linear infinite; }
+  body[data-ds-dark-theme][data-dsh-astra-skin]::before { animation: astra-drift 38s ease-in-out alternate infinite; }
+  .astra-vignette[data-signal='working']::after { animation: astra-engine 4s ease-in-out infinite; }
+  .astra-vignette[data-signal='waiting']::after { animation: astra-engine 2s ease-in-out infinite; }
+  .astra-vignette[data-signal='done']::after { animation: astra-engine 2.4s ease-out; }
+  body[data-dsh-astra-skin] .PIRFFq_sidebarCol { animation: astra-sidebar 9s ease-in-out infinite alternate; }
+  body[data-dsh-astra-skin] .kiGsTW_header { animation: astra-heading 13s ease-in-out infinite alternate; }
+  body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
+    animation: astra-scope 46s linear infinite;
+  }
+  body[data-dsh-astra-skin] .astra-badge__star { animation: astra-orbit 9s linear infinite; }
+  .astra-carrier__light { animation: astra-beacon 2.4s ease-in-out infinite; }
+  .astra-carrier__light:nth-of-type(even) { animation-delay: -1.2s; }
+  .astra-carrier__engine { animation: astra-beacon 1.2s ease-in-out infinite; }
+}
+@keyframes astra-drift {
+  from { transform: translate(-2%, 2%); opacity: .58; }
+  to { transform: translate(2%, -2%); opacity: .82; }
+}
+@keyframes astra-engine { 0%,100% { opacity: .12; } 45% { opacity: .38; } }
+@keyframes astra-pass {
+  0% { opacity: 0; transform: rotate(-26deg) translateX(8vw) scaleX(.1); }
+  2% { opacity: .88; }
+  6% { opacity: .46; transform: rotate(-26deg) translateX(-18vw) scaleX(1); }
+  10%,100% { opacity: 0; transform: rotate(-26deg) translateX(-35vw) scaleX(.25); }
+}
+@keyframes astra-sidebar { to { --astra-sweep: 100%; } }
+@keyframes astra-near {
+  0%,100% { opacity: .64; }
+  25%,75% { opacity: .92; }
+  50% { opacity: .5; }
+  to { transform: translate(-647px,-503px); }
+}
+@keyframes astra-far { to { transform: translate(412px,320px); } }
+@keyframes astra-heading {
+  from { background-position: 4% bottom, 8% bottom, center; }
+  to { background-position: 96% bottom, 92% bottom, center; }
+}
+@keyframes astra-scope { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes astra-beacon { 0%,100% { opacity: .32; } 50% { opacity: 1; } }
 
 /* Astra-7, the holographic navigator who lives in the corner. */
 .astra-bot {
@@ -1544,9 +1954,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   overflow: visible;
   transform: translateY(0) scale(1);
   transition: transform 240ms var(--ds-ease-in-out);
-  filter:
-    drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32))
-    drop-shadow(0 0 13px var(--astra-glow-a));
+  filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a));
 }
 
 .astra-bot__button:hover .astra-bot__svg,
@@ -1561,9 +1969,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
 .astra-bot__aura {
   fill: var(--astra-bot-state);
-  opacity: 0.23;
+  opacity: .23;
   filter: blur(7px);
 }
+.astra-bot[data-crew='true'] :is(.astra-bot__aura,.astra-bot__pad) { visibility: hidden; }
 
 .astra-bot__pad {
   fill: none;
@@ -1571,13 +1980,13 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   stroke-width: 1;
   stroke-linecap: round;
   stroke-dasharray: 1 6;
-  opacity: 0.48;
+  opacity: .48;
   animation: astra-bot-dash 3.6s linear infinite;
 }
 
 .astra-bot__pad--inner {
   stroke-dasharray: none;
-  opacity: 0.24;
+  opacity: .24;
 }
 
 .astra-bot__beam {
@@ -1695,7 +2104,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-bot__face-glow {
-  opacity: 0.62;
+  opacity: .62;
 }
 
 .astra-bot__head {
@@ -2489,11 +2898,22 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
     radial-gradient(circle, #fff 0 5%, var(--weapon-light) 13% 25%, transparent 56%);
   filter: drop-shadow(0 0 8px var(--weapon-light)) drop-shadow(0 0 22px var(--weapon-light));
   mix-blend-mode: screen;
-  animation: astra-bot-weapon-impact 0.78s 0.15s cubic-bezier(0.15, 0.75, 0.25, 1) both;
+  animation: astra-bot-weapon-impact .52s var(--weapon-hit) cubic-bezier(0.15, 0.75, 0.25, 1) both;
 }
 
-.astra-bot__weapon--missile .astra-bot__weapon-impact,
-.astra-bot__weapon--drone .astra-bot__weapon-impact { animation-delay: 0.34s; }
+.astra-bot__weapon--ring .astra-bot__weapon-beam,
+.astra-bot__weapon--ghost .astra-bot__weapon-beam,
+.astra-bot__weapon--ward .astra-bot__weapon-beam {
+  left: 50%; top: 43%; width: 28px; height: 3px; margin-left: -28px;
+  transform-origin: right center;
+  background: linear-gradient(90deg, transparent, var(--weapon-light), white);
+  animation: astra-shot var(--weapon-hit) linear both;
+}
+@keyframes astra-shot {
+  from { opacity: 1; transform: rotate(var(--weapon-aim)); }
+  95% { opacity: 1; }
+  to { opacity: 0; transform: translate(var(--weapon-dx),var(--weapon-dy)) rotate(var(--weapon-aim)); }
+}
 
 .astra-bot__weapon--burst .astra-bot__weapon-shards,
 .astra-bot__weapon--ring .astra-bot__weapon-shards,
@@ -2517,7 +2937,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 0 6px var(--weapon-light);
-  animation: astra-bot-weapon-shard 0.7s cubic-bezier(0.2, 0.7, 0.3, 1) var(--shard-delay, 0ms) both;
+  animation: astra-bot-weapon-shard .44s cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--weapon-hit) + var(--shard-delay)) both;
 }
 
 .astra-bot__weapon--beam .astra-bot__weapon-beam {
@@ -2589,7 +3009,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   background: linear-gradient(90deg, transparent, var(--weapon-light) 45%, #fff 100%);
   box-shadow: 0 0 6px var(--weapon-light);
   transform-origin: 0 50%;
-  animation: astra-bot-weapon-missile 0.8s ease-out var(--missile-delay, 0ms) both;
+  animation: astra-bot-weapon-missile calc(var(--weapon-hit) - var(--missile-delay)) linear var(--missile-delay) both;
 }
 
 .astra-bot__weapon--missile .astra-bot__weapon-missiles i::before {
@@ -2658,7 +3078,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-bot__weapon--burst .astra-bot__weapon-ring,
-.astra-bot__weapon--ring .astra-bot__weapon-ring { animation-delay: 0.12s; }
+.astra-bot__weapon--ring .astra-bot__weapon-ring { animation-delay: var(--weapon-hit); }
 
 .astra-bot__weapon--void .astra-bot__weapon-orb {
   left: calc(50% + var(--weapon-dx, 0px));
@@ -2694,7 +3114,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   border-radius: 50%;
   background: radial-gradient(circle, transparent 44%, color-mix(in srgb, var(--weapon-light) 22%, transparent) 53%, transparent 66%);
   box-shadow: 0 0 20px var(--weapon-light), inset 0 0 20px color-mix(in srgb, var(--weapon-light) 35%, transparent);
-  animation: astra-bot-weapon-ward 1.05s ease-out both;
+  animation: astra-bot-weapon-ward .85s var(--weapon-hit) ease-out both;
 }
 
 .astra-bot__weapon--ward .astra-bot__weapon-ward::before {
@@ -2715,7 +3135,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   border: 1px dashed var(--weapon-light);
   border-radius: 50%;
   box-shadow: 0 0 20px var(--weapon-light);
-  animation: astra-bot-weapon-ghost 1.05s steps(2, end) both;
+  animation: astra-bot-weapon-ghost .85s var(--weapon-hit) steps(2, end) both;
 }
 
 .astra-bot__weapon--drone .astra-bot__weapon-missiles {
@@ -2736,7 +3156,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   border-radius: 50%;
   background: var(--weapon-light);
   box-shadow: 0 0 8px var(--weapon-light);
-  animation: astra-bot-weapon-drone 1.05s ease-out both;
+  animation: astra-bot-weapon-drone var(--weapon-hit) ease-in both;
 }
 
 .astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(1) { --drone-dx: 12px; --drone-dy: -10px; }
@@ -2746,11 +3166,29 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(5) { --drone-dx: -12px; --drone-dy: -8px; }
 
 /* ── A7 crew: one small navigator per live subagent, launched by a carrier ── */
+.astra-bot[data-crew='true'] {
+  right: clamp(104px, 10vw - 42px, 180px);
+  bottom: clamp(80px, 26vh, 100vh - 215px);
+  transition-duration: 780ms;
+}
+
 .astra-crew {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
+}
+
+.astra-crew__more {
+  position: absolute;
+  left: calc(50% + 62px);
+  top: calc(45% + 24px);
+  padding: 2px 6px;
+  border: 1px solid var(--astra-line-strong);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-overlay);
+  color: var(--astra-accent);
+  font: 600 11px/1.4 var(--ds-font-family-code, monospace);
 }
 
 .astra-crew__link {
@@ -2764,7 +3202,17 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--astra-accent-bright) 55%, transparent) 20%, color-mix(in srgb, var(--astra-accent-bright) 22%, transparent) 82%, transparent);
   filter: drop-shadow(0 0 3px var(--astra-accent-bright));
   opacity: 0.45;
-  animation: astra-crew-link 2.6s ease-in-out infinite;
+}
+
+.astra-crew__link::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  width: 8px;
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--astra-accent-bright));
+  animation: astra-crew-link 1.65s ease-in-out var(--crew-delay) infinite alternate both;
 }
 
 .astra-mini {
@@ -2792,7 +3240,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
 .astra-mini__halo {
   position: absolute;
-  inset: -8px;
+  inset: -4px;
+  corner-shape: round;
   border: 1px solid color-mix(in srgb, var(--mini-color) 52%, transparent);
   border-radius: 50%;
   box-shadow: 0 0 16px -4px var(--mini-color), inset 0 0 10px -5px var(--mini-color);
@@ -2809,9 +3258,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-mini__body {
   position: absolute;
   inset: 0;
-  filter:
-    drop-shadow(0 4px 12px rgba(0, 8, 18, 0.55))
-    drop-shadow(0 0 7px color-mix(in srgb, var(--mini-color) 55%, transparent));
+  filter: drop-shadow(0 3px 4px rgba(0, 8, 18, .52));
 }
 
 .astra-mini__svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -2836,8 +3283,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-mini__shell {
-  fill: color-mix(in srgb, var(--mini-color) 13%, #091b2c);
-  stroke: color-mix(in srgb, var(--mini-color) 55%, transparent);
+  stroke: color-mix(in srgb, var(--mini-color) 35%, transparent);
   stroke-width: 1.1;
 }
 
@@ -2902,10 +3348,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-carrier {
   position: absolute;
   left: 50%;
-  top: 44%;
-  width: 190px;
-  height: 102px;
-  margin: -51px 0 0 -95px;
+  top: calc(100% + 23px);
+  width: clamp(204px, 15vw, 276px);
+  aspect-ratio: 3;
+  translate: -50% -50%;
   pointer-events: none;
   z-index: 0;
   opacity: 0;
@@ -2913,37 +3359,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   filter: drop-shadow(0 0 20px rgba(80, 220, 255, 0.18));
 }
 
-.astra-carrier__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.astra-carrier__svg { display: block; width: 100%; height: 100%; overflow: visible; transform: rotate(-7deg); }
+.astra-carrier__plume { transform-box: fill-box; transform-origin: right center; animation: astra-plume .48s ease-in-out infinite alternate; }
+.astra-carrier__bay { stroke-dasharray: 6 11; animation: astra-runway 1.6s linear infinite; }
+@keyframes astra-plume { to { transform: scale(.74, 1.13); opacity: .76; } }
+@keyframes astra-runway { to { stroke-dashoffset: -34; } }
 
-.astra-carrier__wing {
-  fill: color-mix(in srgb, var(--astra-accent-bright) 8%, #071421);
-  stroke: color-mix(in srgb, var(--astra-accent-bright) 40%, transparent);
-  stroke-width: 1;
-}
-
-.astra-carrier__hull { stroke: color-mix(in srgb, var(--astra-accent-bright) 34%, transparent); stroke-width: 1; }
-
-.astra-carrier__spine {
-  stroke: color-mix(in srgb, var(--astra-accent-bright) 55%, transparent);
-  stroke-width: 0.8;
-  stroke-linecap: round;
-}
-
-.astra-carrier__detail {
-  fill: none;
-  stroke: color-mix(in srgb, var(--astra-accent-bright) 26%, transparent);
-  stroke-width: 0.7;
-}
-
-.astra-carrier__cockpit { stroke: color-mix(in srgb, var(--astra-accent-bright) 71%, transparent); stroke-width: 0.8; }
-.astra-carrier__engine { filter: blur(1px); }
+.astra-carrier__engine { filter: drop-shadow(0 0 3px #36baff); }
 
 .astra-carrier__light {
   fill: var(--astra-accent-bright);
   filter: drop-shadow(0 0 4px var(--astra-accent-bright));
 }
-
-.astra-carrier__glow { opacity: 0.55; mix-blend-mode: screen; }
 
 .astra-crew[data-phase='deploy'] .astra-carrier {
   animation: astra-carrier-deploy 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -2960,6 +3387,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
 .astra-bot__bubble {
   position: absolute;
+  z-index: 3;
   right: 0;
   bottom: calc(100% - 4px);
   display: flex;
@@ -2971,7 +3399,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   padding: 10px 12px 11px;
   border: 1px solid color-mix(in srgb, var(--astra-accent-bright) 26%, transparent);
   border-radius: 12px 12px 4px 12px;
-  background: color-mix(in srgb, var(--dsw-alias-bg-overlay) 80%, transparent);
+  background:
+    linear-gradient(90deg, transparent, var(--astra-accent), transparent) center top / 64% 1px no-repeat,
+    linear-gradient(145deg, var(--astra-glow-a), transparent 60%),
+    color-mix(in srgb, var(--dsw-alias-bg-overlay) 94%, transparent);
   -webkit-backdrop-filter: blur(16px) saturate(120%);
   backdrop-filter: blur(16px) saturate(120%);
   box-shadow:
@@ -2999,19 +3430,39 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   transform: rotate(45deg);
 }
 
-.astra-bot:hover .astra-bot__bubble,
+/* Leave the fan of satellites clear and keep a hover path to the controls. */
+@media (min-width: 540px) {
+  .astra-bot[data-crew='true'] .astra-bot__bubble {
+    right: calc(50% + 138px);
+    bottom: calc(50% - 64px);
+    border-radius: 12px 4px 12px 12px;
+  }
+  .astra-bot[data-crew='true'] .astra-bot__bubble::after {
+    right: -5px;
+    bottom: 58px;
+    transform: rotate(-45deg);
+  }
+  .astra-bot[data-crew='true'] .astra-bot__bubble {
+    pointer-events: auto;
+    transition-delay: 240ms;
+  }
+}
+@media (max-width: 539px) {
+  .astra-bot[data-crew='true'] .astra-bot__bubble {
+    right: -76px;
+    max-width: min(240px, 100vw - 48px);
+  }
+  .astra-bot[data-crew='true'] .astra-bot__bubble::after { right: 104px; }
+}
+
+.astra-bot:hover:not(:has(.astra-mini:hover)) .astra-bot__bubble,
 .astra-bot__button:focus-visible + .astra-bot__bubble,
 .astra-bot[data-open='true'] .astra-bot__bubble,
 .astra-bot__bubble:focus-within {
   opacity: 1;
   visibility: visible;
+  transition-delay: 0s;
   transform: translateY(0) scale(1);
-}
-
-.astra-bot:hover .astra-bot__bubble,
-.astra-bot__button:focus-visible + .astra-bot__bubble,
-.astra-bot[data-open='true'] .astra-bot__bubble,
-.astra-bot__bubble:focus-within {
   pointer-events: auto;
 }
 
@@ -3503,8 +3954,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 @keyframes astra-crew-link {
-  0%, 100% { opacity: 0.24; }
-  50% { opacity: 0.62; }
+  0%, 100% { opacity: 0; }
+  20%, 80% { opacity: 1; }
+  from { transform: translateX(12px); }
+  to { transform: translateX(calc(var(--crew-reach) - 6px)); }
 }
 
 @keyframes astra-mini-pop {
@@ -3784,7 +4237,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   0% { opacity: 0; transform: rotate(calc(var(--weapon-aim, 205deg) + var(--missile-delta, 0deg))) translateX(0) scaleX(0.3); }
   15% { opacity: 1; }
   65% { opacity: 1; }
-  100% { opacity: 0; transform: rotate(calc(var(--weapon-aim, 205deg) + var(--missile-delta, 0deg))) translateX(var(--weapon-dist, 152px)) scaleX(1); }
+  48% { transform: rotate(calc(var(--weapon-aim) + var(--missile-delta))) translateX(calc(var(--weapon-dist) * .48)) scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--weapon-aim)) translateX(calc(var(--weapon-dist) - 18px)) scaleX(1); }
 }
 
 @keyframes astra-bot-weapon-burst {
@@ -3982,6 +4436,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .astra-crew[data-phase='deploy'] .astra-carrier { opacity: .94; }
+  .astra-mini[data-ghost='true'] { visibility: hidden; }
+  .astra-bot[data-crew='true'] .astra-bot__bubble { transition: visibility 0s 240ms !important; }
+  .astra-bot[data-crew='true']:is(:hover, :focus-within, [data-open='true']) .astra-bot__bubble { transition-delay: 0s !important; }
   .astra-mark__orbit {
     animation: none;
   }
@@ -4113,6 +4571,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       )
     }
 
+    function fleetAlloy(id, coordinates = { x2: '22%', y2: '100%' }) {
+      return h('linearGradient', { id, ...coordinates },
+        h('stop', { offset: '0', stopColor: '#52778a' }),
+        h('stop', { offset: '.24', stopColor: '#234659' }),
+        h('stop', { offset: '.58', stopColor: '#0c2234' }),
+        h('stop', { offset: '1', stopColor: '#040e18' }))
+    }
+
     /**
      * Original vector navigator. Its CSS animations are state-driven through
      * the data-state attribute on the owning AstraBot element.
@@ -4139,14 +4605,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         h(
           'defs',
           null,
-          h(
-            'linearGradient',
-            { id: shellId, x1: 22, y1: 15, x2: 88, y2: 105, gradientUnits: 'userSpaceOnUse' },
-            h('stop', { offset: '0', stopColor: '#52778a' }),
-            h('stop', { offset: '.24', stopColor: '#234659' }),
-            h('stop', { offset: '.58', stopColor: '#0c2234' }),
-            h('stop', { offset: '1', stopColor: '#040e18' })
-          ),
+          fleetAlloy(shellId, { x1: 22, y1: 15, x2: 88, y2: 105, gradientUnits: 'userSpaceOnUse' }),
           h(
             'linearGradient',
             { id: visorId, x1: 27, y1: 27, x2: 84, y2: 63, gradientUnits: 'userSpaceOnUse' },
@@ -4363,14 +4822,22 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 
     const BOT_CREW_SLOTS = [
       [],
-      [[0, -68]],
-      [[-56, -42], [56, -42]],
-      [[-58, -34], [0, -68], [58, -34]],
-      [[-64, -30], [-24, -60], [24, -60], [64, -30]],
-      [[-70, -22], [-42, -52], [0, -68], [42, -52], [70, -22]]
+      [[0, -84]],
+      [[-56, -60], [56, -60]],
+      [[-76, -36], [0, -88], [76, -36]],
+      [[-88, -23], [-34, -80], [34, -80], [88, -23]],
+      [[-99, -14], [-62, -68], [0, -93], [62, -68], [99, -14]]
     ]
 
+    function ShotReticle({ weapon }) {
+      const stop = React.useRef(null)
+      React.useLayoutEffect(() => () => stop.current?.(), [weapon])
+      return h('span', { className: 'astra-bot__weapon-reticle',
+        onAnimationStart: () => { stop.current = astraSound.play('fire', weapon.volume, weapon) } })
+    }
+
     const AstraMiniAvatar = React.memo(function AstraMiniAvatar() {
+      const miniId = 'astra-mini-' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '')
       return h(
         'svg',
         {
@@ -4379,11 +4846,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           'aria-hidden': 'true',
           focusable: 'false'
         },
+        h('defs', null, fleetAlloy(miniId)),
         h('path', { className: 'astra-mini__antenna-line', d: 'M32 18V8' }),
         h('path', { className: 'astra-mini__antenna', d: 'M32 2.5 37 7 32 11.5 27 7Z' }),
         h('rect', { className: 'astra-mini__ear', x: 3.5, y: 27, width: 7, height: 16, rx: 3.5 }),
         h('rect', { className: 'astra-mini__ear', x: 53.5, y: 27, width: 7, height: 16, rx: 3.5 }),
-        h('rect', { className: 'astra-mini__shell', x: 8, y: 17, width: 48, height: 35, rx: 16 }),
+        h('rect', { className: 'astra-mini__shell', x: 8, y: 17, width: 48, height: 35, rx: 13, fill: 'url(#' + miniId + ')' }),
         h('path', { className: 'astra-mini__shell-rim', d: 'M14 24C20 19 27 18 33 18' }),
         h('rect', { className: 'astra-mini__visor', x: 14.5, y: 24, width: 35, height: 19, rx: 9.5 }),
         h('rect', { className: 'astra-mini__eye', x: 21, y: 28, width: 6.5, height: 10.5, rx: 3.25 }),
@@ -4397,23 +4865,40 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const hullId = 'astra-carrier-hull-' + reactId
       const glassId = 'astra-carrier-glass-' + reactId
       const engineId = 'astra-carrier-engine-' + reactId
+      const alloy = 'url(#' + hullId + ')'
+      const panel = (d, fill, stroke = 'none', strokeWidth = .7) => h('path', { d, fill, stroke, strokeWidth })
+      const stripe = (d, stroke, width) => panel(d, 'none', stroke, width)
+      const engine = (x, y, scale) => h('g', { transform: 'translate(' + x + ' ' + y + ') scale(' + scale + ')' },
+        panel('M-5-7H19V7H-5L-9 4V-4Z', alloy, '#6990ac'),
+        stripe('M-2-5V5M3-5V5M8-5V5', '#07152b', 2),
+        h('g', { className: 'astra-carrier__engine' },
+          h('path', { className: 'astra-carrier__plume', d: 'M-8-5L-86 0-8 5Z', fill: 'url(#' + engineId + ')' }),
+          stripe('M-9-4V4', '#caffff', 2.6)))
+      const deck = side => h('g', { transform: side === 1 ? undefined : 'translate(0 100) scale(1 -1)' },
+        panel('M111 39L64 9 29 5 50 19 61 36 44 40Z', alloy, '#92bbdb'),
+        panel('M46 10L66 14 96 34 67 29Z', '#142842'),
+        stripe('M44 9L67 13 88 27', '#79d9ed', 1.4),
+        panel('M49 34L84 23H151L201 36 268 36 297 42 280 47H180L151 44 64 46Z', '#101f37', '#789eb9'),
+        panel('M76 29L103 18 142 21 180 31 151 35 105 27Z', alloy, '#b2d7ec'),
+        panel('M109 20L134 23 158 30 126 26Z', '#6aa4b8'),
+        panel('M164 37L201 30 242 32 297 42 222 39 199 43Z', alloy, '#b5d5eb'),
+        stripe('M178 40L209 44H274L286 42', '#64dfff', 1.2),
+        stripe('M202 32L206 38M224 33L228 38M243 34L247 39', '#23364d', 1.6),
+        engine(50,33,.82),
+        panel('M57 26L80 24 113 32 102 41H57L49 37V30Z', alloy, '#93b7dc'),
+        panel('M61 31H93L101 35 96 38H58Z', '#020e21', '#49607a'),
+        h('path', { className: 'astra-carrier__bay', d: 'M61 35H95', stroke: '#8cefff', strokeWidth: 2 }),
+        h('circle', { className: 'astra-carrier__light', cx: 65, cy: 13, r: 1.7 }))
       return h(
         'span',
         { className: 'astra-carrier', 'aria-hidden': 'true' },
         h(
           'svg',
-          { className: 'astra-carrier__svg', viewBox: '0 0 180 96', fill: 'none' },
+          { className: 'astra-carrier__svg', viewBox: '0 0 300 100', fill: 'none', strokeLinejoin: 'round' },
           h(
             'defs',
             null,
-            h(
-              'linearGradient',
-              { id: hullId, x1: 16, y1: 36, x2: 164, y2: 58, gradientUnits: 'userSpaceOnUse' },
-              h('stop', { offset: '0', stopColor: '#071523' }),
-              h('stop', { offset: '.48', stopColor: '#143749' }),
-              h('stop', { offset: '.82', stopColor: '#2b7189' }),
-              h('stop', { offset: '1', stopColor: '#a8f4ff' })
-            ),
+            fleetAlloy(hullId),
             h(
               'linearGradient',
               { id: glassId, x1: 108, y1: 43, x2: 145, y2: 50, gradientUnits: 'userSpaceOnUse' },
@@ -4422,34 +4907,27 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
               h('stop', { offset: '1', stopColor: '#e5fcff' })
             ),
             h(
-              'radialGradient',
-              { id: engineId, cx: 18, cy: 48, r: 20, gradientUnits: 'userSpaceOnUse' },
-              h('stop', { offset: '0', stopColor: '#f1fdff' }),
-              h('stop', { offset: '.35', stopColor: 'var(--astra-accent-bright)' }),
-              h('stop', { offset: '1', stopColor: 'transparent' })
+              'linearGradient', { id: engineId },
+              h('stop', { offset: '0', stopColor: '#5745ff', stopOpacity: 0 }),
+              h('stop', { offset: '.67', stopColor: '#32afff', stopOpacity: .7 }),
+              h('stop', { offset: '1', stopColor: '#edffff' })
             )
           ),
-          h('ellipse', { className: 'astra-carrier__glow', cx: 92, cy: 48, rx: 84, ry: 40, fill: 'url(#' + engineId + ')' }),
-          h('path', { className: 'astra-carrier__wing', d: 'M96 35 58 7 54 38Z' }),
-          h('path', { className: 'astra-carrier__wing', d: 'M96 61 58 89 54 58Z' }),
-          h('path', {
-            className: 'astra-carrier__hull',
-            d: 'M168 48 126 34 70 37 42 42 16 48 42 54 70 59 126 62Z',
-            fill: 'url(#' + hullId + ')'
-          }),
-          h('path', { className: 'astra-carrier__spine', d: 'M48 48H152' }),
-          h('path', { className: 'astra-carrier__detail', d: 'M68 42H100M68 54H100M92 38V58' }),
-          h('ellipse', { className: 'astra-carrier__cockpit', cx: 126, cy: 48, rx: 14, ry: 4.2, fill: 'url(#' + glassId + ')' }),
-          h('ellipse', { className: 'astra-carrier__engine', cx: 16, cy: 48, rx: 8, ry: 5.5, fill: 'url(#' + engineId + ')' }),
-          h('circle', { className: 'astra-carrier__light', cx: 110, cy: 43, r: 1.3 }),
-          h('circle', { className: 'astra-carrier__light', cx: 110, cy: 53, r: 1.3 }),
-          h('circle', { className: 'astra-carrier__light', cx: 82, cy: 44, r: 1.1 }),
-          h('circle', { className: 'astra-carrier__light', cx: 82, cy: 52, r: 1.1 })
+          deck(1), deck(-1), engine(33,50,1.2),
+          panel('M41 42L108 36 163 38 226 50 163 62 108 64 41 58Z', alloy, '#83a8c7'),
+          panel('M52 46L104 41 147 43 202 50 147 57 104 59 52 54Z', '#09182c', '#6389a3'),
+          stripe('M52 50H199', '#00bde5', 1.4),
+          panel('M85 50L113 37 154 40 179 50 154 60 113 63Z', alloy, '#9cbed4'),
+          panel('M105 50L125 43 151 45 164 50 151 55 125 57Z', '#061828', '#5e99b7'),
+          panel('M116 50L132 46 152 48 158 50 146 52 130 52Z', 'url(#' + glassId + ')'),
+          stripe('M127 48H149', '#edffff', 1),
+          stripe('M75 45L70 55M81 45L76 55M87 45L82 55', '#88d2df', 2),
+          h('circle', { className: 'astra-carrier__light', cx: 191, cy: 50, r: 2, fill: '#caffff' })
         )
       )
     })
 
-    function AstraCrew({ items, phase = 'idle' }) {
+    function AstraCrew({ items, phase = 'idle', overflow = 0 }) {
       const count = Math.min(items.length, 5)
       if (count === 0 && phase === 'idle') return null
       const slots = BOT_CREW_SLOTS[count]
@@ -4457,6 +4935,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         'span',
         { className: 'astra-crew', 'data-phase': phase, 'aria-hidden': 'true' },
         phase === 'idle' ? null : h(AstraCarrier),
+        overflow > 0 ? h('span', { className: 'astra-crew__more' }, '+' + overflow) : null,
         items.slice(0, count).map((item, index) => {
           const x = slots[index][0]
           const y = slots[index][1]
@@ -4467,6 +4946,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             h('span', {
               className: 'astra-crew__link',
               style: {
+                '--crew-delay': (520 + index * 130) + 'ms',
                 '--crew-angle': Math.round(Math.atan2(y, x) * 180 / Math.PI) + 'deg',
                 '--crew-reach': Math.max(18, Math.round(Math.hypot(x, y)) - 22) + 'px'
               }
@@ -4588,26 +5068,28 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }
       const translate = typeof t === 'function' ? t : key => fallback[key] || key
 
-      const aimWeapon = spec => {
+      const aimWeapon = (spec, volume) => {
         let dx = -180
         let dy = -120
         const root = rootRef.current
         if (root !== null) {
           const rect = root.getBoundingClientRect()
           const cx = rect.left + rect.width / 2
-          const cy = rect.top + rect.height / 2
+          const cy = rect.top + rect.height * .43
           const tx = window.innerWidth * (0.1 + Math.random() * 0.72)
           const ty = window.innerHeight * (0.08 + Math.random() * 0.42)
           dx = Math.round(tx - cx)
           dy = Math.round(ty - cy)
           if (Math.hypot(dx, dy) < 160) {
-            dx = -180
-            dy = -110
+            dx = cx > window.innerWidth / 2 ? -Math.min(220, cx - 36) : Math.min(220, window.innerWidth - cx - 36)
+            dy = cy > window.innerHeight / 2 ? -90 : 90
           }
         }
         const dist = Math.max(120, Math.round(Math.hypot(dx, dy)))
         return {
           ...spec,
+          volume,
+          hit: { beam: 66, missile: 800, drone: 740, burst: 221, void: 210, ring: 285, ward: 320, ghost: 290 }[spec.kind],
           dx,
           dy,
           ndx: -dx,
@@ -4639,6 +5121,13 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         crewBefore.current = crew
         const liveIds = new Set(crew.map(item => item.id))
         const gone = before.filter(item => !liveIds.has(item.id))
+        if (!reducedMotion && before.length && crew.length) {
+          if (crew.some(item => !before.some(old => old.id === item.id))) astraSound.play('crewJoin', .46)
+          if (gone.length) astraSound.play('crewDock', .46)
+          if (crew.some(item => item.state === 'waiting' && before.some(old => old.id === item.id && old.state !== 'waiting'))) {
+            astraSound.play('waiting', .45)
+          }
+        }
         if (gone.length === 0) return undefined
         setCrewGhosts(existing => [
           ...existing.filter(ghost => !gone.some(item => item.id === ghost.id)),
@@ -4660,14 +5149,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         if (crewPhaseTimer.current !== 0) clearTimeout(crewPhaseTimer.current)
         if (active) {
           setCrewPhase('deploy')
-          astraSound.play('crewDeploy', 0.62)
+          if (!reducedMotion) astraSound.play('crewDeploy', 0.62)
           crewPhaseTimer.current = setTimeout(() => {
             crewPhaseTimer.current = 0
             setCrewPhase('active')
           }, 2400)
         } else {
           setCrewPhase('return')
-          astraSound.play('crewReturn', 0.62)
+          if (!reducedMotion) astraSound.play('crewReturn', 0.62)
           crewPhaseTimer.current = setTimeout(() => {
             crewPhaseTimer.current = 0
             setCrewPhase('idle')
@@ -4749,11 +5238,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       /* Boredom escalates only while the calm spell is still on. A scene
          briefly releases the animated parts, then settles back into calm. */
       React.useEffect(() => {
-        if (!calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
+        if (volleyTick || !calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
             state === 'waiting' || state === 'done' || open || hovered) {
           setBoredom(null)
           setBoredSpot(null)
-          setWeapon(null)
           return undefined
         }
         let cancelled = false
@@ -4779,7 +5267,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             index += 1
             const duration = name === 'escape' ? 2000 : (BOT_ACTION_TIMES[name] || 1200)
             setAction(name)
-            if (name !== 'escape' && state !== 'working') astraSound.play('action:' + name, 0.55)
+            astraSound.play(name === 'escape' ? 'escape' : 'action:' + name, state === 'working' ? .18 : .55)
             settle = setTimeout(() => {
               settle = 0
               if (!cancelled) setAction('none')
@@ -4800,13 +5288,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             }
             const spec = pool[index]
             index += 1
-            setWeapon(aimWeapon(spec))
+            setWeapon(aimWeapon(spec, state === 'working' ? .2 : .52))
             if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
             weaponTimer.current = setTimeout(() => {
               weaponTimer.current = 0
               if (!cancelled) setWeapon(null)
             }, spec.ms)
-            if (state !== 'working') astraSound.play(BOT_WEAPON_CUES[spec.kind] || 'weaponBurst', 0.62)
             wait(spec.ms + 160, step)
           }
           step()
@@ -4834,7 +5321,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           setWeapon(null)
           setAction('none')
         }
-      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length])
+      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length, volleyTick])
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -4885,7 +5372,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }, [typingTick])
 
       React.useEffect(() => {
-        if (reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
+        if (volleyTick || reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
           setAction('none')
           return undefined
         }
@@ -4903,7 +5390,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             index += 1
             const duration = BOT_ACTION_TIMES[name] || 1200
             setAction(name)
-            if (state !== 'working') astraSound.play('action:' + name, 0.55)
+            astraSound.play('action:' + name, state === 'working' ? .18 : .55)
             settle = setTimeout(() => setAction('none'), duration)
             timer = setTimeout(step, duration + 90)
           }
@@ -4914,7 +5401,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length])
+      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length, volleyTick])
 
       React.useEffect(() => {
         if (!typing || reducedMotion || showcase || launching || hopping || state === 'waiting' || state === 'done') {
@@ -4928,7 +5415,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           index += 1
           const duration = BOT_ACTION_TIMES[name] || 1200
           setAction(name)
-          if (state !== 'working') astraSound.play('action:' + name, 0.55)
+          astraSound.play('action:' + name, state === 'working' ? .16 : .34)
           settle = setTimeout(() => setAction('none'), duration)
           timer = setTimeout(step, duration + 620)
         }
@@ -4943,7 +5430,6 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       React.useEffect(() => {
         if (!showcase || reducedMotion) return undefined
         astraSound.play('showcaseStart')
-        let first = true
         let comboIndex = 0
         let timer
         let settle
@@ -4961,14 +5447,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             index += 1
             const duration = BOT_ACTION_TIMES[name] || 1200
             setAction(name)
-            if (first) first = false
-            else astraSound.play('action:' + name, 0.9)
+            astraSound.play('action:' + name, 0.9)
             settle = setTimeout(() => setAction('none'), duration)
             timer = setTimeout(step, duration + 80)
           }
           step()
         }
-        next()
+        setComboLabel(BOT_COMBOS[0].label)
+        timer = setTimeout(next, 410)
         return () => {
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
@@ -4981,7 +5467,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           roamRef.current = { right: 10, bottom: 10 }
           return undefined
         }
-        if (calm || hovered || open || showcase || typing) return undefined
+        if (volleyTick || calm || hovered || open || showcase || typing || crew.length || crewPhase !== 'idle') return undefined
         let timer
         const place = () => {
           const root = rootRef.current
@@ -5015,7 +5501,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           clearTimeout(timer)
           window.removeEventListener('resize', onResize)
         }
-      }, [reducedMotion, calm, hovered, open, showcase, typing])
+      }, [reducedMotion, calm, hovered, open, showcase, typing, crew.length, crewPhase, volleyTick])
 
       React.useEffect(() => {
         if (!typing || reducedMotion) {
@@ -5168,7 +5654,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           setEmote(current => (current !== null && current.id === id ? null : current))
         }, kind === 'z' ? 2500 : 1600)
       }
-      const botSpot = typing && typingSpot !== null
+      const inFormation = crew.length > 0 || crewPhase !== 'idle'
+      const botSpot = inFormation ? null : typing && typingSpot !== null
         ? typingSpot
         : (boredSpot !== null ? boredSpot : roam)
       const crewView = [
@@ -5199,7 +5686,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }, [botSpot, reducedMotion])
 
       React.useEffect(() => {
-        if (volleyTick === 0 || reducedMotion) return undefined
+        if (!volleyTick) return undefined
+        if (reducedMotion || showcase || typing || launching) {
+          setVolleyTick(0)
+          return undefined
+        }
         let cancelled = false
         let timer = 0
         let index = 0
@@ -5208,12 +5699,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           if (cancelled) return
           if (index >= pool.length) {
             setWeapon(null)
+            setVolleyTick(0)
             return
           }
           const spec = pool[index]
           index += 1
-          setWeapon(aimWeapon(spec))
-          astraSound.play(BOT_WEAPON_CUES[spec.kind] || 'weaponBurst', 0.72)
+          setWeapon(aimWeapon(spec, .72))
           if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
           weaponTimer.current = setTimeout(() => {
             weaponTimer.current = 0
@@ -5228,7 +5719,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
           setWeapon(null)
         }
-      }, [volleyTick, reducedMotion])
+      }, [volleyTick, reducedMotion, showcase, typing, launching])
 
       return h(
         'div',
@@ -5241,14 +5732,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           'data-hop': hopping ? 'true' : 'false',
           'data-launch': launching ? 'true' : 'false',
           'data-showcase': showcase ? 'true' : 'false',
-          'data-calm': calm ? 'true' : 'false',
+          'data-calm': calm && !weapon ? 'true' : 'false',
           'data-wake': waking ? 'true' : 'false',
           'data-typing': typing ? 'true' : 'false',
           'data-bored': boredom === null ? 'false' : boredom,
           'data-travel': travel === null ? 'false' : travel,
           'data-weapon': weapon === null ? 'false' : weapon.id,
           'data-weapon-kind': weapon === null ? 'false' : weapon.kind,
-          'data-crew': crewView.length > 0 || crewPhase !== 'idle' ? 'true' : 'false',
+          'data-crew': inFormation ? 'true' : 'false',
           'data-crew-phase': crewPhase,
           'data-action': action
         },
@@ -5265,17 +5756,18 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           h('span', { className: 'astra-bot__ring' })
         ),
         h('span', { className: 'astra-bot__holo', 'aria-hidden': 'true' }),
-        h(AstraCrew, { items: crewView, phase: crewPhase }),
+        h(AstraCrew, { items: crewView, phase: crewPhase, overflow: crew.length - crewView.length }),
         h('span', { className: 'astra-bot__barrier', 'aria-hidden': 'true' }),
         h('span', { className: 'astra-bot__wormhole', 'aria-hidden': 'true' }),
         h('span', { className: 'astra-bot__ship', 'aria-hidden': 'true' }),
         weapon === null ? null : h(
           'span',
           {
-            key: 'weapon-' + weapon.id,
+            key: 'weapon-' + volleyTick + '-' + weapon.id,
             className: 'astra-bot__weapon astra-bot__weapon--' + weapon.kind,
             style: {
               '--weapon-hue': String(weapon.hue),
+              '--weapon-hit': weapon.hit + 'ms',
               '--weapon-aim': (weapon.angle === undefined ? 205 : weapon.angle) + 'deg',
               '--weapon-dx': (weapon.dx || 0) + 'px',
               '--weapon-dy': (weapon.dy || 0) + 'px',
@@ -5295,8 +5787,9 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             { className: 'astra-bot__weapon-missiles' },
             h('i'), h('i'), h('i'), h('i'), h('i')
           ),
-          h('span', { className: 'astra-bot__weapon-reticle' }),
-          h('span', { className: 'astra-bot__weapon-impact' }),
+          h(ShotReticle, { weapon }),
+          h('span', { className: 'astra-bot__weapon-impact',
+            onAnimationStart: () => astraSound.play(BOT_WEAPON_CUES[weapon.kind], weapon.volume, weapon) }),
           h(
             'span',
             { className: 'astra-bot__weapon-shards' },
@@ -5443,6 +5936,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             {
               type: 'button',
               className: 'astra-bot__bubble-volley',
+              disabled: reducedMotion,
               onClick: event => {
                 event.stopPropagation()
                 setOpen(false)
@@ -5453,7 +5947,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
                   setAction('none')
                 }
                 setVolleyTick(tick => tick + 1)
-                if (typeof event.currentTarget.blur === 'function') event.currentTarget.blur()
+                event.currentTarget?.blur?.()
               }
             },
             translate('botVolley')
@@ -5529,10 +6023,20 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }, [activeSessionId, running])
 
       const state = waiting ? 'waiting' : running ? 'working' : celebrating ? 'done' : 'idle'
+      const cometPass = event => {
+        if (!reducedMotion && event.animationName === 'astra-pass' && state !== 'waiting') {
+          astraSound.play('comet', running ? .11 : .2)
+        }
+      }
       return h(
         React.Fragment,
         null,
-        h('div', { className: 'astra-vignette', 'aria-hidden': 'true' }),
+        h('div', { className: 'astra-vignette', 'data-signal': state, 'aria-hidden': 'true' },
+          h('span', { className: 'astra-stardust' }, [0,1,2,3].map(id => h('span', {
+            key: id, className: 'astra-comet',
+            onAnimationStart: cometPass,
+            onAnimationIteration: cometPass
+          })))),
         h(AstraBot, { t, state, reducedMotion, launchTick, typingTick, crew })
       )
     }
@@ -5548,7 +6052,16 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const style = document.createElement('style')
       style.id = STYLE_ID
       style.setAttribute('data-dsh-astra-skin-style', '')
-      style.textContent = CSS
+      let sky
+      try {
+        sky = renderSky()
+      } catch {
+        // Restricted canvas export should leave the vector planet intact.
+        sky = { world: '', nebula: '' }
+      }
+      const { world, nebula } = sky
+      style.textContent = CSS.replaceAll('ASTRA_WORLD_TEXTURE', encodeURIComponent(world)) +
+        (nebula ? `body[data-dsh-astra-skin] { --astra-nebula: url("${nebula}"); }` : '')
       document.head.appendChild(style)
       return () => {
         style.remove()
