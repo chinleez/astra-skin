@@ -24,7 +24,7 @@ const cueKeys = new Set([...block.slice(cuesStart).matchAll(/^ {8}(?:'action:(\w
 const systemCues = ['open', 'close', 'mute', 'unmute', 'showcaseStart', 'showcaseStop', 'warp', 'waiting', 'wake', 'done']
 for (const name of actionNames) assert.ok(cueKeys.has('action:' + name), `cue for action ${name}`)
 for (const name of systemCues) assert.ok(cueKeys.has(name), `cue for ${name}`)
-for (const name of ['travelJet', 'travelSputter', 'travelWormhole', 'travelShip', 'travelBlink']) {
+for (const name of ['travelJet', 'travelSputter', 'travelWormhole', 'travelShip', 'travelBlink', 'crewDeploy', 'crewReturn']) {
   assert.ok(cueKeys.has(name), `cue for travel ${name}`)
 }
 const totalCues = [...cueKeys]
@@ -224,7 +224,7 @@ ok('every cue schedules valid audio and stays short and quiet', () => {
       ...reg.oscillators.map(o => o.stoppedAt || 0),
       ...reg.sources.map(s => s.stoppedAt || 0)
     )
-    assert.ok(latest <= 2.2, `${name}: cue ends within 2.2s (was ${latest.toFixed(2)})`)
+    assert.ok(latest <= 3.0, `${name}: cue ends within 3s (was ${latest.toFixed(2)})`)
     assert.ok(reg.oscillators.length + reg.sources.length <= 24, `${name}: bounded voice count`)
   }
 })

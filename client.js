@@ -1047,6 +1047,29 @@ window.__ModuleLoader__.load({
           ping(0.25, 1320, 0.3, 0.025)
           whisk(0, 0.3, 900, 2200, 0.025, 1.3)
         },
+        crewDeploy() {
+          tone({ freq: 62, to: 118, dur: 1.65, gain: 0.065, type: 'sine', attack: 0.2, send: 0.25 })
+          whisk(0, 1.15, 90, 950, 0.042, 0.75)
+          tone({ at: 0.12, freq: 196, to: 392, dur: 0.95, gain: 0.04, type: 'triangle', send: 0.3 })
+          say(0.56, 523.25, 659.25, 0.12, { gain: 0.055 })
+          say(0.78, 659.25, 880, 0.12, { gain: 0.055 })
+          say(1, 880, 1174.66, 0.12, { gain: 0.055 })
+          say(1.22, 1174.66, 1568, 0.18, { gain: 0.06 })
+          bell(1.48, 1568, 0.55, 0.04)
+          ping(1.72, 2093, 0.45, 0.03)
+          tone({ at: 1.55, freq: 300, to: 900, dur: 0.65, gain: 0.03, type: 'sine', send: 0.35 })
+        },
+        crewReturn() {
+          whisk(0, 0.85, 1500, 220, 0.05, 0.9)
+          tone({ freq: 880, to: 330, dur: 0.8, gain: 0.05, type: 'triangle', send: 0.45 })
+          say(0.35, 660, 523.25, 0.12, { gain: 0.055 })
+          say(0.52, 523.25, 392, 0.12, { gain: 0.05 })
+          tone({ at: 1.1, freq: 72, to: 44, dur: 1.05, gain: 0.085, type: 'sine', attack: 0.1 })
+          whisk(0.95, 0.8, 800, 120, 0.035, 0.8)
+          bell(1.55, 523.25, 0.55, 0.035)
+          ping(1.75, 784, 0.5, 0.025)
+          tone({ at: 1.6, freq: 440, to: 220, dur: 0.6, gain: 0.03, type: 'sine', send: 0.4 })
+        },
         showcaseStart() {
           say(0, 523.25, 523.25, 0.08, { gain: 0.085 })
           say(0.08, 659.25, 659.25, 0.08, { gain: 0.085 })
@@ -2722,6 +2745,219 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(4) { --drone-dx: -6px; --drone-dy: 12px; }
 .astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(5) { --drone-dx: -12px; --drone-dy: -8px; }
 
+/* ── A7 crew: one small navigator per live subagent, launched by a carrier ── */
+.astra-crew {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.astra-crew__link {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: var(--crew-reach, 44px);
+  height: 1px;
+  transform-origin: 0 50%;
+  transform: rotate(var(--crew-angle, -90deg));
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--astra-accent-bright) 55%, transparent) 20%, color-mix(in srgb, var(--astra-accent-bright) 22%, transparent) 82%, transparent);
+  filter: drop-shadow(0 0 3px var(--astra-accent-bright));
+  opacity: 0.45;
+  animation: astra-crew-link 2.6s ease-in-out infinite;
+}
+
+.astra-mini {
+  --mini-color: var(--astra-accent-bright);
+  position: absolute;
+  left: calc(50% + var(--crew-x, 0px));
+  top: calc(45% + var(--crew-y, 0px));
+  width: 42px;
+  height: 42px;
+  margin: -21px 0 0 -21px;
+  box-sizing: border-box;
+  color: var(--mini-color);
+  pointer-events: auto;
+  animation: astra-mini-pop 0.62s cubic-bezier(0.16, 0.89, 0.3, 1.25) var(--crew-delay, 0ms) both;
+}
+
+.astra-mini[data-state='waiting'] { --mini-color: var(--dsw-alias-state-warn-secondary, #ffb86c); }
+.astra-mini[data-state='done'] { --mini-color: var(--dsw-alias-state-success-secondary, #7dffbf); }
+.astra-mini[data-state='error'] { --mini-color: var(--dsw-alias-state-error-secondary, #ff7d7d); }
+
+.astra-mini[data-ghost='true'] {
+  pointer-events: none;
+  animation: astra-mini-ghost 2.05s cubic-bezier(0.25, 0.7, 0.25, 1) both;
+}
+
+.astra-mini__halo {
+  position: absolute;
+  inset: -8px;
+  border: 1px solid color-mix(in srgb, var(--mini-color) 52%, transparent);
+  border-radius: 50%;
+  box-shadow: 0 0 16px -4px var(--mini-color), inset 0 0 10px -5px var(--mini-color);
+  opacity: 0.5;
+  animation: astra-mini-halo 2.4s ease-in-out infinite;
+}
+
+.astra-mini[data-state='waiting'] .astra-mini__halo {
+  animation: astra-mini-halo-wait 0.85s ease-in-out infinite;
+}
+
+.astra-mini[data-ghost='true'] .astra-mini__halo { opacity: 0; animation: none; }
+
+.astra-mini__body {
+  position: absolute;
+  inset: 0;
+  filter:
+    drop-shadow(0 4px 12px rgba(0, 8, 18, 0.55))
+    drop-shadow(0 0 7px color-mix(in srgb, var(--mini-color) 55%, transparent));
+}
+
+.astra-mini__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.astra-mini__antenna-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mini-color) 65%, #d7f8ff);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+}
+
+.astra-mini__antenna {
+  fill: var(--mini-color);
+  filter: drop-shadow(0 0 4px var(--mini-color));
+  animation: astra-mini-antenna 2.4s ease-in-out infinite;
+}
+
+.astra-mini__ear {
+  fill: color-mix(in srgb, var(--mini-color) 18%, #061626);
+  stroke: color-mix(in srgb, var(--mini-color) 36%, transparent);
+  stroke-width: 0.7;
+}
+
+.astra-mini__shell {
+  fill: color-mix(in srgb, var(--mini-color) 13%, #091b2c);
+  stroke: color-mix(in srgb, var(--mini-color) 55%, transparent);
+  stroke-width: 1.1;
+}
+
+.astra-mini__shell-rim {
+  fill: none;
+  stroke: rgba(200, 246, 255, 0.37);
+  stroke-width: 0.85;
+  stroke-linecap: round;
+}
+
+.astra-mini__visor {
+  fill: #03111d;
+  stroke: color-mix(in srgb, var(--mini-color) 20%, transparent);
+  stroke-width: 0.8;
+}
+
+.astra-mini__eye {
+  fill: var(--mini-color);
+  filter: drop-shadow(0 0 4px var(--mini-color));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: astra-mini-blink 4.8s ease-in-out infinite;
+}
+
+.astra-mini__mouth {
+  fill: none;
+  stroke: color-mix(in srgb, var(--mini-color) 62%, transparent);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.astra-mini__badge {
+  position: absolute;
+  right: -5px;
+  top: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--mini-color);
+  color: #03111c;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  box-shadow: 0 0 10px -2px var(--mini-color);
+}
+
+.astra-mini[data-state='working'] .astra-mini__badge {
+  width: 13px;
+  height: 13px;
+  color: transparent;
+  background: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--mini-color) 28%, transparent);
+  border-top-color: var(--mini-color);
+  box-shadow: 0 0 8px -2px var(--mini-color);
+  animation: astra-mini-spin 1.1s linear infinite;
+}
+
+.astra-carrier {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: 190px;
+  height: 102px;
+  margin: -51px 0 0 -95px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform-origin: 50% 50%;
+  filter: drop-shadow(0 0 20px rgba(80, 220, 255, 0.18));
+}
+
+.astra-carrier__svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+.astra-carrier__wing {
+  fill: color-mix(in srgb, var(--astra-accent-bright) 8%, #071421);
+  stroke: color-mix(in srgb, var(--astra-accent-bright) 40%, transparent);
+  stroke-width: 1;
+}
+
+.astra-carrier__hull { stroke: color-mix(in srgb, var(--astra-accent-bright) 34%, transparent); stroke-width: 1; }
+
+.astra-carrier__spine {
+  stroke: color-mix(in srgb, var(--astra-accent-bright) 55%, transparent);
+  stroke-width: 0.8;
+  stroke-linecap: round;
+}
+
+.astra-carrier__detail {
+  fill: none;
+  stroke: color-mix(in srgb, var(--astra-accent-bright) 26%, transparent);
+  stroke-width: 0.7;
+}
+
+.astra-carrier__cockpit { stroke: color-mix(in srgb, var(--astra-accent-bright) 71%, transparent); stroke-width: 0.8; }
+.astra-carrier__engine { filter: blur(1px); }
+
+.astra-carrier__light {
+  fill: var(--astra-accent-bright);
+  filter: drop-shadow(0 0 4px var(--astra-accent-bright));
+}
+
+.astra-carrier__glow { opacity: 0.55; mix-blend-mode: screen; }
+
+.astra-crew[data-phase='deploy'] .astra-carrier {
+  animation: astra-carrier-deploy 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.astra-crew[data-phase='active'] .astra-carrier {
+  opacity: 0.94;
+  animation: astra-carrier-hover 4s ease-in-out infinite alternate;
+}
+
+.astra-crew[data-phase='return'] .astra-carrier {
+  animation: astra-carrier-return 2.4s cubic-bezier(0.25, 0.6, 0.25, 1) both;
+}
+
 .astra-bot__bubble {
   position: absolute;
   right: 0;
@@ -3266,6 +3502,70 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   80% { transform: translateY(-6px) scale(1.02); }
 }
 
+@keyframes astra-crew-link {
+  0%, 100% { opacity: 0.24; }
+  50% { opacity: 0.62; }
+}
+
+@keyframes astra-mini-pop {
+  0% { opacity: 0; transform: translate(var(--crew-back-x, 0px), var(--crew-back-y, 0px)) scale(0.18); }
+  60% { opacity: 1; transform: translate(0, 0) scale(1.12); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+
+@keyframes astra-mini-ghost {
+  0% { opacity: 1; transform: translate(0, 0) scale(1); }
+  14% { transform: translate(0, -4px) scale(1.1); }
+  30% { transform: translate(0, 0) scale(1); }
+  72% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--crew-back-x, 0px), var(--crew-back-y, 0px)) scale(0.15); }
+}
+
+@keyframes astra-mini-halo {
+  0%, 100% { opacity: 0.38; transform: scale(0.98); }
+  50% { opacity: 0.8; transform: scale(1.06); }
+}
+
+@keyframes astra-mini-halo-wait {
+  0%, 100% { opacity: 0.4; transform: scale(0.98); }
+  50% { opacity: 1; transform: scale(1.08); }
+}
+
+@keyframes astra-mini-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes astra-mini-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95%, 97% { transform: scaleY(0.12); }
+}
+
+@keyframes astra-mini-antenna {
+  0%, 100% { opacity: 0.7; }
+  50% { opacity: 1; }
+}
+
+@keyframes astra-carrier-deploy {
+  0% { opacity: 0; transform: scale(0.18) rotate(-6deg); }
+  14% { opacity: 1; transform: scale(1.12) rotate(2deg); }
+  26% { transform: scale(0.97) rotate(-1deg); }
+  40% { transform: scale(1.03) rotate(0deg); }
+  56% { transform: scale(1); }
+  100% { opacity: 0.94; transform: scale(1); }
+}
+
+@keyframes astra-carrier-hover {
+  0% { transform: translateY(0) scale(1); }
+  100% { transform: translateY(-3px) scale(1.015); }
+}
+
+@keyframes astra-carrier-return {
+  0% { opacity: 0.94; transform: scale(1); }
+  15% { opacity: 1; transform: scale(1.06) rotate(2deg); }
+  45% { opacity: 0.85; transform: scale(0.82) rotate(-2deg); }
+  100% { opacity: 0; transform: scale(0.05) rotate(-8deg); }
+}
+
 @keyframes astra-bot-spin {
   0% {
     transform: perspective(420px) rotateX(3deg) rotateY(0deg) translateY(0) scale(1);
@@ -3673,6 +3973,14 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   animation-play-state: running !important;
 }
 
+/* The crew stays on duty even when the rest of the skin has gone quiet. */
+.astra-bot[data-calm='true'][data-crew='true'],
+.astra-bot[data-calm='true'][data-crew='true'] *,
+.astra-bot[data-calm='true'][data-crew='true'] *::before,
+.astra-bot[data-calm='true'][data-crew='true'] *::after {
+  animation-play-state: running !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .astra-mark__orbit {
     animation: none;
@@ -4053,6 +4361,140 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       )
     })
 
+    const BOT_CREW_SLOTS = [
+      [],
+      [[0, -68]],
+      [[-56, -42], [56, -42]],
+      [[-58, -34], [0, -68], [58, -34]],
+      [[-64, -30], [-24, -60], [24, -60], [64, -30]],
+      [[-70, -22], [-42, -52], [0, -68], [42, -52], [70, -22]]
+    ]
+
+    const AstraMiniAvatar = React.memo(function AstraMiniAvatar() {
+      return h(
+        'svg',
+        {
+          className: 'astra-mini__svg',
+          viewBox: '0 0 64 64',
+          'aria-hidden': 'true',
+          focusable: 'false'
+        },
+        h('path', { className: 'astra-mini__antenna-line', d: 'M32 18V8' }),
+        h('path', { className: 'astra-mini__antenna', d: 'M32 2.5 37 7 32 11.5 27 7Z' }),
+        h('rect', { className: 'astra-mini__ear', x: 3.5, y: 27, width: 7, height: 16, rx: 3.5 }),
+        h('rect', { className: 'astra-mini__ear', x: 53.5, y: 27, width: 7, height: 16, rx: 3.5 }),
+        h('rect', { className: 'astra-mini__shell', x: 8, y: 17, width: 48, height: 35, rx: 16 }),
+        h('path', { className: 'astra-mini__shell-rim', d: 'M14 24C20 19 27 18 33 18' }),
+        h('rect', { className: 'astra-mini__visor', x: 14.5, y: 24, width: 35, height: 19, rx: 9.5 }),
+        h('rect', { className: 'astra-mini__eye', x: 21, y: 28, width: 6.5, height: 10.5, rx: 3.25 }),
+        h('rect', { className: 'astra-mini__eye', x: 36.5, y: 28, width: 6.5, height: 10.5, rx: 3.25 }),
+        h('path', { className: 'astra-mini__mouth', d: 'M28 46Q32 49 36 46' })
+      )
+    })
+
+    const AstraCarrier = React.memo(function AstraCarrier() {
+      const reactId = React.useId().replace(/[^a-zA-Z0-9_-]/g, '')
+      const hullId = 'astra-carrier-hull-' + reactId
+      const glassId = 'astra-carrier-glass-' + reactId
+      const engineId = 'astra-carrier-engine-' + reactId
+      return h(
+        'span',
+        { className: 'astra-carrier', 'aria-hidden': 'true' },
+        h(
+          'svg',
+          { className: 'astra-carrier__svg', viewBox: '0 0 180 96', fill: 'none' },
+          h(
+            'defs',
+            null,
+            h(
+              'linearGradient',
+              { id: hullId, x1: 16, y1: 36, x2: 164, y2: 58, gradientUnits: 'userSpaceOnUse' },
+              h('stop', { offset: '0', stopColor: '#071523' }),
+              h('stop', { offset: '.48', stopColor: '#143749' }),
+              h('stop', { offset: '.82', stopColor: '#2b7189' }),
+              h('stop', { offset: '1', stopColor: '#a8f4ff' })
+            ),
+            h(
+              'linearGradient',
+              { id: glassId, x1: 108, y1: 43, x2: 145, y2: 50, gradientUnits: 'userSpaceOnUse' },
+              h('stop', { offset: '0', stopColor: '#1d6781' }),
+              h('stop', { offset: '.55', stopColor: '#52bdd7' }),
+              h('stop', { offset: '1', stopColor: '#e5fcff' })
+            ),
+            h(
+              'radialGradient',
+              { id: engineId, cx: 18, cy: 48, r: 20, gradientUnits: 'userSpaceOnUse' },
+              h('stop', { offset: '0', stopColor: '#f1fdff' }),
+              h('stop', { offset: '.35', stopColor: 'var(--astra-accent-bright)' }),
+              h('stop', { offset: '1', stopColor: 'transparent' })
+            )
+          ),
+          h('ellipse', { className: 'astra-carrier__glow', cx: 92, cy: 48, rx: 84, ry: 40, fill: 'url(#' + engineId + ')' }),
+          h('path', { className: 'astra-carrier__wing', d: 'M96 35 58 7 54 38Z' }),
+          h('path', { className: 'astra-carrier__wing', d: 'M96 61 58 89 54 58Z' }),
+          h('path', {
+            className: 'astra-carrier__hull',
+            d: 'M168 48 126 34 70 37 42 42 16 48 42 54 70 59 126 62Z',
+            fill: 'url(#' + hullId + ')'
+          }),
+          h('path', { className: 'astra-carrier__spine', d: 'M48 48H152' }),
+          h('path', { className: 'astra-carrier__detail', d: 'M68 42H100M68 54H100M92 38V58' }),
+          h('ellipse', { className: 'astra-carrier__cockpit', cx: 126, cy: 48, rx: 14, ry: 4.2, fill: 'url(#' + glassId + ')' }),
+          h('ellipse', { className: 'astra-carrier__engine', cx: 16, cy: 48, rx: 8, ry: 5.5, fill: 'url(#' + engineId + ')' }),
+          h('circle', { className: 'astra-carrier__light', cx: 110, cy: 43, r: 1.3 }),
+          h('circle', { className: 'astra-carrier__light', cx: 110, cy: 53, r: 1.3 }),
+          h('circle', { className: 'astra-carrier__light', cx: 82, cy: 44, r: 1.1 }),
+          h('circle', { className: 'astra-carrier__light', cx: 82, cy: 52, r: 1.1 })
+        )
+      )
+    })
+
+    function AstraCrew({ items, phase = 'idle' }) {
+      const count = Math.min(items.length, 5)
+      if (count === 0 && phase === 'idle') return null
+      const slots = BOT_CREW_SLOTS[count]
+      return h(
+        'span',
+        { className: 'astra-crew', 'data-phase': phase, 'aria-hidden': 'true' },
+        phase === 'idle' ? null : h(AstraCarrier),
+        items.slice(0, count).map((item, index) => {
+          const x = slots[index][0]
+          const y = slots[index][1]
+          const badge = item.state === 'waiting' ? '!' : item.state === 'done' ? '\u2713' : item.state === 'error' ? '\u00d7' : ''
+          return h(
+            React.Fragment,
+            { key: item.id },
+            h('span', {
+              className: 'astra-crew__link',
+              style: {
+                '--crew-angle': Math.round(Math.atan2(y, x) * 180 / Math.PI) + 'deg',
+                '--crew-reach': Math.max(18, Math.round(Math.hypot(x, y)) - 22) + 'px'
+              }
+            }),
+            h(
+              'span',
+              {
+                className: 'astra-mini',
+                'data-state': item.state,
+                'data-ghost': item.ghost ? 'true' : 'false',
+                title: item.label,
+                style: {
+                  '--crew-x': x + 'px',
+                  '--crew-y': y + 'px',
+                  '--crew-back-x': (-x) + 'px',
+                  '--crew-back-y': (-y) + 'px',
+                  '--crew-delay': (520 + index * 130) + 'ms'
+                }
+              },
+              h('span', { className: 'astra-mini__halo' }),
+              h('span', { className: 'astra-mini__body' }, h(AstraMiniAvatar)),
+              h('span', { className: 'astra-mini__badge' }, badge)
+            )
+          )
+        })
+      )
+    }
+
     function AstraSoundIcon({ muted }) {
       return h(
         'svg',
@@ -4088,7 +4530,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       )
     }
 
-    function AstraBot({ t, state, reducedMotion, launchTick, typingTick }) {
+    function AstraBot({ t, state, reducedMotion, launchTick, typingTick, crew = [] }) {
       const rootRef = React.useRef(null)
       const buttonRef = React.useRef(null)
       const bubbleId = React.useId()
@@ -4112,6 +4554,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const [burst, setBurst] = React.useState(null)
       const [emote, setEmote] = React.useState(null)
       const [waking, setWaking] = React.useState(false)
+      const [crewGhosts, setCrewGhosts] = React.useState([])
+      const [crewPhase, setCrewPhase] = React.useState('idle')
+      const crewBefore = React.useRef([])
+      const crewTimers = React.useRef([])
+      const crewWasActive = React.useRef(false)
+      const crewPhaseTimer = React.useRef(0)
       const roamRef = React.useRef({ right: 10, bottom: 10 })
       const burstId = React.useRef(0)
       const burstTimer = React.useRef(0)
@@ -4181,7 +4629,52 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         if (typingTimer.current !== 0) clearTimeout(typingTimer.current)
         if (travelTimer.current !== 0) clearTimeout(travelTimer.current)
         if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
+        if (crewPhaseTimer.current !== 0) clearTimeout(crewPhaseTimer.current)
+        for (const timer of crewTimers.current) clearTimeout(timer)
       }, [])
+
+      const crewKey = crew.map(item => item.id + ':' + item.state).join('|')
+      React.useEffect(() => {
+        const before = crewBefore.current
+        crewBefore.current = crew
+        const liveIds = new Set(crew.map(item => item.id))
+        const gone = before.filter(item => !liveIds.has(item.id))
+        if (gone.length === 0) return undefined
+        setCrewGhosts(existing => [
+          ...existing.filter(ghost => !gone.some(item => item.id === ghost.id)),
+          ...gone.map(item => ({ id: item.id, label: item.label, state: 'done', ghost: true }))
+        ])
+        for (const item of gone) {
+          const timer = setTimeout(() => {
+            setCrewGhosts(existing => existing.filter(ghost => ghost.id !== item.id))
+          }, 2100)
+          crewTimers.current.push(timer)
+        }
+        return undefined
+      }, [crewKey])
+
+      React.useEffect(() => {
+        const active = crew.length > 0
+        if (active === crewWasActive.current) return undefined
+        crewWasActive.current = active
+        if (crewPhaseTimer.current !== 0) clearTimeout(crewPhaseTimer.current)
+        if (active) {
+          setCrewPhase('deploy')
+          astraSound.play('crewDeploy', 0.62)
+          crewPhaseTimer.current = setTimeout(() => {
+            crewPhaseTimer.current = 0
+            setCrewPhase('active')
+          }, 2400)
+        } else {
+          setCrewPhase('return')
+          astraSound.play('crewReturn', 0.62)
+          crewPhaseTimer.current = setTimeout(() => {
+            crewPhaseTimer.current = 0
+            setCrewPhase('idle')
+          }, 2400)
+        }
+        return undefined
+      }, [crew.length])
 
       const previousState = React.useRef(state)
       React.useEffect(() => {
@@ -4256,7 +4749,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       /* Boredom escalates only while the calm spell is still on. A scene
          briefly releases the animated parts, then settles back into calm. */
       React.useEffect(() => {
-        if (!calm || reducedMotion || showcase || typing || launching || hopping ||
+        if (!calm || reducedMotion || showcase || typing || launching || hopping || crew.length > 0 ||
             state === 'waiting' || state === 'done' || open || hovered) {
           setBoredom(null)
           setBoredSpot(null)
@@ -4341,7 +4834,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           setWeapon(null)
           setAction('none')
         }
-      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered])
+      }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered, crew.length])
 
       React.useEffect(() => {
         if (!open) return undefined
@@ -4392,7 +4885,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       }, [typingTick])
 
       React.useEffect(() => {
-        if (reducedMotion || calm || launching || hopping || showcase || typing || state === 'waiting' || state === 'done') {
+        if (reducedMotion || calm || launching || hopping || showcase || typing || crew.length > 0 || state === 'waiting' || state === 'done') {
           setAction('none')
           return undefined
         }
@@ -4421,7 +4914,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           clearTimeout(timer)
           if (settle !== undefined) clearTimeout(settle)
         }
-      }, [reducedMotion, calm, launching, hopping, showcase, state, typing])
+      }, [reducedMotion, calm, launching, hopping, showcase, state, typing, crew.length])
 
       React.useEffect(() => {
         if (!typing || reducedMotion || showcase || launching || hopping || state === 'waiting' || state === 'done') {
@@ -4678,6 +5171,12 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const botSpot = typing && typingSpot !== null
         ? typingSpot
         : (boredSpot !== null ? boredSpot : roam)
+      const crewView = [
+        ...crew.slice(0, 5),
+        ...crewGhosts
+          .filter(ghost => !crew.some(item => item.id === ghost.id))
+          .slice(0, Math.max(0, 5 - crew.length))
+      ]
 
       React.useEffect(() => {
         const spot = botSpot
@@ -4749,6 +5248,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           'data-travel': travel === null ? 'false' : travel,
           'data-weapon': weapon === null ? 'false' : weapon.id,
           'data-weapon-kind': weapon === null ? 'false' : weapon.kind,
+          'data-crew': crewView.length > 0 || crewPhase !== 'idle' ? 'true' : 'false',
+          'data-crew-phase': crewPhase,
           'data-action': action
         },
         h('span', {
@@ -4764,6 +5265,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           h('span', { className: 'astra-bot__ring' })
         ),
         h('span', { className: 'astra-bot__holo', 'aria-hidden': 'true' }),
+        h(AstraCrew, { items: crewView, phase: crewPhase }),
         h('span', { className: 'astra-bot__barrier', 'aria-hidden': 'true' }),
         h('span', { className: 'astra-bot__wormhole', 'aria-hidden': 'true' }),
         h('span', { className: 'astra-bot__ship', 'aria-hidden': 'true' }),
@@ -4970,6 +5472,24 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const status = useSessionStatus(snapshot =>
         activeSessionId === undefined ? undefined : snapshot.get(activeSessionId)
       )
+      const sessionsById = useSessions(state => state.byId)
+      const statusMap = useSessionStatus(snapshot => snapshot)
+      const crew = []
+      if (activeSessionId !== undefined && statusMap !== undefined && typeof statusMap.get === 'function') {
+        for (const child of Object.values(sessionsById || {})) {
+          if (child.parentId !== activeSessionId) continue
+          if (child.origin !== 'subagent' || child.removed === true) continue
+          const childStatus = statusMap.get(child.id)
+          const childWaiting = childStatus?.pendingInteraction !== undefined
+          const childRunning = childStatus?.running === true || child.running === true
+          if (!childWaiting && !childRunning) continue
+          crew.push({
+            id: child.id,
+            label: child.displayTitle || child.title || 'A7 subagent',
+            state: childWaiting ? 'waiting' : 'working'
+          })
+        }
+      }
       const running = status?.running === true
       const waiting = status?.pendingInteraction !== undefined
       const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -5013,7 +5533,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         React.Fragment,
         null,
         h('div', { className: 'astra-vignette', 'aria-hidden': 'true' }),
-        h(AstraBot, { t, state, reducedMotion, launchTick, typingTick })
+        h(AstraBot, { t, state, reducedMotion, launchTick, typingTick, crew })
       )
     }
 

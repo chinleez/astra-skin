@@ -124,11 +124,15 @@ const oscCount = () => audio.oscillators.length
 const lastFreqs = n => audio.oscillators.slice(-n).map(o => o.frequency.events[0]?.[1])
 
 let session = { running: false, pendingInteraction: undefined }
+let childStatus = null
 const sessionsState = { byId: { s1: { id: 's1', retainedBy: { mainView: 1 } } } }
 const overlayProps = {
   t: translate,
   useSessions: selector => selector(sessionsState),
-  useSessionStatus: selector => selector(new Map([['s1', session]])),
+  useSessionStatus: selector => selector(new Map([
+    ['s1', session],
+    ...(childStatus === null ? [] : [['s2', childStatus]])
+  ])),
   useMediaQuery: () => false
 }
 const overlayEl = () => React.createElement(Overlay, overlayProps)
@@ -432,6 +436,47 @@ await ok('the space-battle armory holds 20+ distinct skills', async () => {
   }
   assert.ok(source.includes("className: 'astra-bot__weapon "), 'weapon overlay is rendered')
   assert.ok(source.includes("className: 'astra-bot__bubble-volley'"), 'bubble has an armory trigger')
+})
+
+await ok('live subagents deploy a mini A7 crew on a carrier and recall them on completion', async () => {
+  session = { running: false, pendingInteraction: undefined }
+  childStatus = { running: true, pendingInteraction: undefined }
+  sessionsState.byId.s2 = {
+    id: 's2',
+    parentId: 's1',
+    origin: 'subagent',
+    displayTitle: '子任务 Alpha',
+    running: true
+  }
+  await act(async () => { renderer = TestRenderer.create(overlayEl()) })
+  assert.equal(byClass('astra-mini').length, 1, 'one mini A7 per live subagent')
+  assert.equal(byClass('astra-mini')[0].props.title, '子任务 Alpha')
+  assert.equal(byClass('astra-mini')[0].props['data-state'], 'working')
+  assert.equal(botEl().props['data-crew'], 'true')
+  assert.equal(byClass('astra-carrier').length, 1, 'carrier is shown')
+  assert.equal(byClass('astra-crew')[0].props['data-phase'], 'deploy')
+  assert.ok(byClass('astra-crew__link').length === 1, 'crew link is drawn')
+
+  childStatus = { running: true, pendingInteraction: { kind: 'question' } }
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(byClass('astra-mini')[0].props['data-state'], 'waiting', 'waiting child turns amber')
+
+  childStatus = { running: false, pendingInteraction: undefined }
+  sessionsState.byId.s2.running = false
+  await act(async () => { renderer.update(overlayEl()) })
+  assert.equal(byClass('astra-mini').length, 1, 'completed mini lingers for its recall animation')
+  assert.equal(byClass('astra-mini')[0].props['data-ghost'], 'true')
+  assert.equal(byClass('astra-mini')[0].props['data-state'], 'done')
+  assert.equal(byClass('astra-crew')[0].props['data-phase'], 'return')
+
+  await act(async () => { await new Promise(r => setTimeout(r, 2500)) })
+  assert.equal(byClass('astra-mini').length, 0, 'ghost returns to the carrier and is gone')
+  assert.equal(botEl().props['data-crew'], 'false')
+
+  delete sessionsState.byId.s2
+  childStatus = null
+  await act(async () => { renderer.unmount() })
+  renderer = null
 })
 
 console.log(`\n${passed} UI wiring checks passed.`)
