@@ -9,7 +9,8 @@
     "dsh": "^0.3.0-rc.3"
   },
   "scripts": {
-    "test": "node tests/sound.test.mjs && node tests/ui.test.mjs"
+    "build": "node build.mjs",
+    "test": "node build.mjs --check && node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "react": "^19.3.1",

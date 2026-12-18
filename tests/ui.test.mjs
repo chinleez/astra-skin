@@ -33,7 +33,7 @@ class FakeAudioContext {
   }
   resume() { this.state = 'running'; return Promise.resolve() }
   close() { this.state = 'closed'; return Promise.resolve() }
-  createGain() { return { context: this, gain: param(1), connect() {} } }
+  createGain() { return { context: this, gain: param(1), connect() {}, disconnect() {} } }
   createOscillator() {
     const o = { type: 'sine', frequency: param(440), detune: param(0), connect() {}, start(t) { this.startedAt = t }, stop(t) { this.stoppedAt = t } }
     audio.oscillators.push(o)
@@ -492,6 +492,7 @@ await ok('live subagents deploy a mini A7 crew on a carrier and recall them on c
 
   childStatus = { running: false, pendingInteraction: undefined }
   sessionsState.byId.s2.running = false
+  sessionsState.byId.s2.projectionValues = { subagentTiming: { lastTurnCompleted: true } }
   await act(async () => { renderer.update(overlayEl()) })
   assert.equal(byClass('astra-mini').length, 1, 'completed mini lingers for its recall animation')
   assert.equal(byClass('astra-mini')[0].props['data-ghost'], 'true')
