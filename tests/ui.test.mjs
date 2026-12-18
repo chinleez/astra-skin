@@ -408,4 +408,29 @@ await ok('joint actions are named, complete and use every bot action', async () 
   )
 })
 
+await ok('far hops have several travel effects', async () => {
+  for (const mode of ['jet', 'sputter', 'wormhole', 'ship', 'blink', 'warp']) {
+    assert.ok(source.includes("data-travel='" + mode + "'"), `travel mode ${mode} has CSS`)
+  }
+  assert.ok(source.includes("className: 'astra-bot__wormhole'"), 'wormhole element is rendered')
+  assert.ok(source.includes("className: 'astra-bot__ship'"), 'saucer element is rendered')
+})
+
+await ok('the space-battle armory holds 20+ distinct skills', async () => {
+  const start = source.indexOf('    const BOT_ARSENAL = [')
+  const end = source.indexOf('\n    ]', start)
+  assert.ok(start > 0 && end > start, 'BOT_ARSENAL block present')
+  const arsenal = new Function('return ' + source.slice(start + '    const BOT_ARSENAL = '.length, end + '\n    ]'.length))()
+  assert.ok(arsenal.length >= 20, `at least 20 skills (got ${arsenal.length})`)
+  assert.equal(new Set(arsenal.map(a => a.id)).size, arsenal.length, 'skill ids unique')
+  assert.equal(new Set(arsenal.map(a => a.name)).size, arsenal.length, 'skill names unique')
+  const kinds = new Set(arsenal.map(a => a.kind))
+  assert.ok(kinds.size >= 6, 'several effect families')
+  for (const skill of arsenal) {
+    assert.ok(skill.ms >= 800 && skill.ms <= 2000, `${skill.id} has a bounded duration`)
+    assert.ok(source.includes('astra-bot__weapon--' + skill.kind), `${skill.kind} has CSS`)
+  }
+  assert.ok(source.includes("className: 'astra-bot__weapon "), 'weapon overlay is rendered')
+})
+
 console.log(`\n${passed} UI wiring checks passed.`)

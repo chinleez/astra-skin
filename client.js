@@ -489,8 +489,71 @@ window.__ModuleLoader__.load({
     const BOT_BORED_SCENES = [
       { id: 'doze', pause: 5000, steps: ['sleepy'] },
       { id: 'escape', pause: 8000, steps: ['glance', 'peek', 'escape', 'glitch', 'wink'] },
-      { id: 'arsenal', pause: 10000, steps: ['scan', 'power', 'orbit', 'holo', 'glitch', 'warp'] }
+      { id: 'arsenal', pause: 10000, steps: ['scan', 'power', 'orbit', 'holo', 'glitch', 'warp'] },
+      { id: 'weapons', pause: 8000, steps: [] }
     ]
+
+    /* A 28-piece space-battle armory. Each entry is a tiny visual episode A7
+       fires off during the bored weapons scene. Names are also listed in the
+       README; `kind` picks the shared effect rig and `hue` shifts its light. */
+    const BOT_ARSENAL = [
+      { id: 'photon', name: '光子长矛', kind: 'beam', hue: 190, ms: 1200, aim: 205 },
+      { id: 'ion', name: '离子炮', kind: 'beam', hue: 205, ms: 1300, aim: 215 },
+      { id: 'rail', name: '轨道炮', kind: 'beam', hue: 180, ms: 1400, aim: 195 },
+      { id: 'phase', name: '相位射线', kind: 'beam', hue: 275, ms: 1250, aim: 232 },
+      { id: 'cross', name: '交叉火力', kind: 'beam', hue: 195, ms: 1500, aim: 200 },
+      { id: 'orbital', name: '轨道打击', kind: 'beam', hue: 50, ms: 1600, aim: 248 },
+      { id: 'barrage', name: '等离子弹幕', kind: 'missile', hue: 195, ms: 1500 },
+      { id: 'swarm', name: '蜂群导弹', kind: 'missile', hue: 35, ms: 1500 },
+      { id: 'torpedo', name: '反物质鱼雷', kind: 'missile', hue: 275, ms: 1600 },
+      { id: 'scatter', name: '星尘霰弹', kind: 'missile', hue: 175, ms: 1400 },
+      { id: 'nova', name: '超新星闪光', kind: 'burst', hue: 190, ms: 1200 },
+      { id: 'gamma', name: '伽马爆', kind: 'burst', hue: 285, ms: 1200 },
+      { id: 'flare', name: '恒星耀斑', kind: 'burst', hue: 245, ms: 1400 },
+      { id: 'meteor', name: '陨石召唤', kind: 'burst', hue: 25, ms: 1400 },
+      { id: 'emp', name: '电磁脉冲', kind: 'ring', hue: 200, ms: 1300 },
+      { id: 'curve', name: '曲率冲击波', kind: 'ring', hue: 185, ms: 1300 },
+      { id: 'blackhole', name: '黑洞发生器', kind: 'void', hue: 265, ms: 1600 },
+      { id: 'singularity', name: '奇点炸弹', kind: 'void', hue: 290, ms: 1600 },
+      { id: 'shield', name: '光子护盾', kind: 'ward', hue: 190, ms: 1200 },
+      { id: 'field', name: '相位力场', kind: 'ward', hue: 270, ms: 1200 },
+      { id: 'freeze', name: '时间冻结', kind: 'ward', hue: 205, ms: 1300 },
+      { id: 'zero', name: '绝对零度', kind: 'ward', hue: 185, ms: 1300 },
+      { id: 'decoy', name: '全息诱饵', kind: 'ghost', hue: 185, ms: 1200 },
+      { id: 'cloak', name: '量子隐形', kind: 'ghost', hue: 270, ms: 1200 },
+      { id: 'drone', name: '无人机蜂群', kind: 'drone', hue: 190, ms: 1400 },
+      { id: 'nanite', name: '纳米修复云', kind: 'drone', hue: 130, ms: 1300 },
+      { id: 'cannon', name: '虫洞炮', kind: 'void', hue: 265, ms: 1500 },
+      { id: 'rift', name: '空间撕裂', kind: 'void', hue: 280, ms: 1400 }
+    ]
+    const BOT_WEAPON_CUES = {
+      beam: 'weaponBeam',
+      missile: 'weaponMissile',
+      burst: 'weaponBurst',
+      ring: 'weaponRing',
+      void: 'weaponVoid',
+      ward: 'weaponWard',
+      ghost: 'weaponGhost',
+      drone: 'weaponDrone'
+    }
+
+    /* Every far hop rolls a travel style. Duplicates are weights; jet is the
+       everyday hop, sputter is the rare empty-tank gag. */
+    const BOT_TRAVELS = [
+      'jet', 'jet', 'jet', 'sputter', 'wormhole', 'wormhole',
+      'ship', 'ship', 'blink', 'warp'
+    ]
+    const BOT_TRAVEL_TIMES = {
+      jet: 1300, sputter: 980, wormhole: 1500, ship: 1700, blink: 560, warp: 1900
+    }
+    const BOT_TRAVEL_CUES = {
+      jet: 'travelJet',
+      sputter: 'travelSputter',
+      wormhole: 'travelWormhole',
+      ship: 'travelShip',
+      blink: 'travelBlink',
+      warp: 'warp'
+    }
 
     /* ------------------------------------------------------------------
      * Astra voice — a small Web Audio synth for the navigator.
@@ -900,6 +963,81 @@ window.__ModuleLoader__.load({
           ping(0.22, 1046.5, 0.5, 0.04)
           ping(0.34, 1568, 0.5, 0.035)
           say(0.5, 660, 1320, 0.12, { gain: 0.055 })
+        },
+        travelJet() {
+          whisk(0, 0.42, 260, 2500, 0.055, 0.95)
+          tone({ freq: 155, to: 340, dur: 0.32, gain: 0.05, type: 'triangle', send: 0.22 })
+          ping(0.26, 880, 0.18, 0.02)
+        },
+        travelSputter() {
+          whisk(0, 0.16, 900, 320, 0.055, 1.5)
+          tone({ freq: 190, to: 110, dur: 0.16, gain: 0.065, type: 'square', send: 0.1 })
+          whisk(0.24, 0.11, 700, 260, 0.045, 1.6)
+          say(0.3, 300, 180, 0.12, { gain: 0.045, send: 0.1 })
+          whisk(0.46, 0.1, 520, 210, 0.035, 1.7)
+          ping(0.64, 293.66, 0.32, 0.03)
+        },
+        travelWormhole() {
+          whisk(0, 0.82, 170, 2900, 0.06, 0.85)
+          tone({ freq: 170, to: 880, dur: 0.6, gain: 0.055, type: 'sine', send: 0.5 })
+          tone({ at: 0.08, freq: 880, to: 180, dur: 0.72, gain: 0.04, type: 'triangle', send: 0.45 })
+          tone({ at: 0.4, freq: 330, to: 1320, dur: 0.36, gain: 0.04, type: 'sine', send: 0.45 })
+          bell(0.7, 1046.5, 0.45, 0.03)
+        },
+        travelShip() {
+          tone({ freq: 180, dur: 0.65, gain: 0.05, type: 'sine', attack: 0.12, send: 0.4 })
+          tone({ freq: 270, dur: 0.65, gain: 0.028, type: 'triangle', attack: 0.12, send: 0.35 })
+          say(0.12, 660, 520, 0.1, { gain: 0.05 })
+          say(0.27, 520, 780, 0.1, { gain: 0.05 })
+          ping(0.5, 1320, 0.25, 0.022)
+        },
+        travelBlink() {
+          tone({ freq: 1800, to: 3000, dur: 0.08, gain: 0.06, type: 'sine', send: 0.38 })
+          whisk(0.01, 0.13, 1800, 3000, 0.03, 1.4)
+          ping(0.09, 2093, 0.25, 0.028)
+          bell(0.15, 1568, 0.28, 0.022)
+        },
+        weaponBeam() {
+          tone({ freq: 2400, to: 420, dur: 0.2, gain: 0.055, type: 'sawtooth', send: 0.28 })
+          tone({ at: 0.04, freq: 480, to: 1800, dur: 0.18, gain: 0.04, type: 'triangle', send: 0.3 })
+          whisk(0, 0.2, 3000, 700, 0.03, 1.6)
+          ping(0.2, 1760, 0.18, 0.02)
+        },
+        weaponMissile() {
+          whisk(0, 0.4, 600, 1800, 0.045, 1.2)
+          tone({ freq: 330, to: 880, dur: 0.22, gain: 0.05, type: 'triangle' })
+          ping(0.18, 1320, 0.15, 0.025)
+          ping(0.26, 1568, 0.15, 0.022)
+        },
+        weaponBurst() {
+          tone({ freq: 140, to: 42, dur: 0.5, gain: 0.1, type: 'sine', send: 0.15 })
+          whisk(0, 0.45, 1400, 180, 0.075, 0.7)
+          bell(0.05, 523.25, 0.35, 0.025)
+        },
+        weaponRing() {
+          tone({ freq: 880, to: 220, dur: 0.32, gain: 0.05, type: 'sine', send: 0.5 })
+          ping(0, 1320, 0.5, 0.04)
+          ping(0.14, 880, 0.5, 0.035)
+        },
+        weaponVoid() {
+          tone({ freq: 90, to: 34, dur: 0.75, gain: 0.09, type: 'sine', attack: 0.08, send: 0.2 })
+          tone({ at: 0.12, freq: 600, to: 80, dur: 0.55, gain: 0.035, type: 'triangle', send: 0.5 })
+          whisk(0.05, 0.6, 700, 90, 0.035, 0.9)
+        },
+        weaponWard() {
+          bell(0, 660, 0.4, 0.035)
+          bell(0.08, 990, 0.45, 0.03)
+          tone({ freq: 220, to: 330, dur: 0.35, gain: 0.035, type: 'sine', send: 0.4 })
+        },
+        weaponGhost() {
+          whisk(0, 0.34, 2600, 600, 0.04, 2)
+          tone({ freq: 1200, to: 480, dur: 0.28, gain: 0.035, type: 'sine', send: 0.5 })
+        },
+        weaponDrone() {
+          say(0, 660, 880, 0.08, { gain: 0.045 })
+          say(0.14, 880, 660, 0.08, { gain: 0.045 })
+          ping(0.25, 1320, 0.3, 0.025)
+          whisk(0, 0.3, 900, 2200, 0.025, 1.3)
         },
         showcaseStart() {
           say(0, 523.25, 523.25, 0.08, { gain: 0.085 })
@@ -2105,7 +2243,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 }
 
 .astra-bot[data-launch='true'] .astra-bot__warpfield,
-.astra-bot[data-action='fly'] .astra-bot__warpfield {
+.astra-bot[data-action='fly'] .astra-bot__warpfield,
+.astra-bot[data-travel='warp'] .astra-bot__warpfield {
   animation: astra-bot-warpfield 1.9s cubic-bezier(0.16, 0.76, 0.36, 1) both;
 }
 
@@ -2136,23 +2275,291 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
 .astra-bot__flames .astra-bot__flame:nth-child(2) { animation-duration: 190ms; }
 .astra-bot__flames .astra-bot__flame:nth-child(3) { animation-delay: -110ms; }
 
-/* Long roam hops burn fuel; once in a while the tank coughs and the flame
-   sputters out. */
-.astra-bot[data-thrust='jet'] .astra-bot__flames,
-.astra-bot[data-thrust='sputter'] .astra-bot__flames { opacity: 1; }
+/* A far hop picks a travel style: afterburner, a rare empty-tank sputter,
+   a wormhole, a little saucer, a blink or a warp jump. */
+.astra-bot[data-travel='jet'] .astra-bot__flames,
+.astra-bot[data-travel='sputter'] .astra-bot__flames { opacity: 1; }
 
-.astra-bot[data-thrust='jet'] .astra-bot__flames .astra-bot__flame {
+.astra-bot[data-travel='jet'] .astra-bot__flames .astra-bot__flame {
   animation: astra-bot-flame 240ms ease-in-out infinite alternate;
 }
 
-.astra-bot[data-thrust='sputter'] .astra-bot__flames .astra-bot__flame {
+.astra-bot[data-travel='sputter'] .astra-bot__flames .astra-bot__flame {
   animation: astra-bot-sputter 980ms steps(1, end) both;
 }
 
-.astra-bot[data-thrust='sputter'] .astra-bot__attention {
+.astra-bot[data-travel='sputter'] .astra-bot__attention {
   opacity: 1;
   animation: astra-bot-sputter-alert 980ms steps(1, end) both;
 }
+
+.astra-bot__wormhole {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 156px;
+  height: 156px;
+  margin: -78px 0 0 -78px;
+  border-radius: 50%;
+  pointer-events: none;
+  opacity: 0;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0 8%,
+    color-mix(in srgb, var(--astra-accent-bright) 26%, transparent) 18%,
+    var(--astra-accent-bright) 26%,
+    color-mix(in srgb, #9b8bff 55%, transparent) 33%,
+    transparent 42% 56%,
+    color-mix(in srgb, var(--astra-accent-bright) 22%, transparent) 65%,
+    #9b8bff 72%,
+    transparent 80% 100%
+  );
+  -webkit-mask-image: radial-gradient(circle, transparent 0 28%, #000 34% 60%, transparent 68%);
+  mask-image: radial-gradient(circle, transparent 0 28%, #000 34% 60%, transparent 68%);
+  transform: scale(0.25) rotate(0deg);
+}
+
+.astra-bot[data-travel='wormhole'] .astra-bot__wormhole {
+  animation: astra-bot-wormhole 1500ms cubic-bezier(0.3, 0.2, 0.2, 1) both;
+}
+
+.astra-bot[data-travel='wormhole'] .astra-bot__button {
+  animation: astra-bot-wormhole-dive 1500ms cubic-bezier(0.3, 0.2, 0.2, 1) both;
+}
+
+.astra-bot__ship {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  width: 154px;
+  height: 66px;
+  margin-left: -77px;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 50% 62%;
+}
+
+.astra-bot__ship::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 28px;
+  height: 26px;
+  border: 1px solid color-mix(in srgb, var(--astra-accent-bright) 42%, transparent);
+  border-radius: 50%;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--astra-accent-bright) 25%, #0b2238), #04101b 72%);
+  box-shadow: 0 0 18px -5px var(--astra-accent-bright), inset 0 1px 0 rgba(240, 254, 255, 0.28);
+}
+
+.astra-bot__ship::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 64px;
+  height: 38px;
+  margin-left: -32px;
+  border: 1px solid color-mix(in srgb, var(--astra-accent-bright) 42%, transparent);
+  border-radius: 50% 50% 42% 42%;
+  background: radial-gradient(ellipse at 46% 30%, rgba(240, 255, 255, 0.55) 0 4%, rgba(140, 230, 255, 0.24) 15%, rgba(20, 56, 82, 0.55) 55%, rgba(4, 14, 24, 0.9));
+  box-shadow: inset 0 1px 0 rgba(240, 255, 255, 0.35), 0 0 12px color-mix(in srgb, var(--astra-accent-bright) 26%, transparent);
+}
+
+.astra-bot[data-travel='ship'] .astra-bot__ship {
+  animation: astra-bot-ship 1700ms cubic-bezier(0.25, 0.7, 0.3, 1) both;
+}
+
+.astra-bot[data-travel='ship'] .astra-bot__button {
+  animation: astra-bot-ship-ride 1700ms ease-in-out both;
+}
+
+.astra-bot[data-travel='blink'] { transition: none !important; }
+
+.astra-bot[data-travel='blink'] .astra-bot__button {
+  animation: astra-bot-blink-appear 520ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.astra-bot[data-travel='blink'] .astra-bot__ring {
+  animation: astra-bot-blink-ring 520ms ease-out both;
+}
+
+.astra-bot[data-travel='blink'] .astra-bot__ring:nth-child(2) { animation-delay: 80ms; }
+.astra-bot[data-travel='blink'] .astra-bot__ring:nth-child(3) { animation-delay: 160ms; }
+
+/* The 28-piece space-battle armory. Each weapon kind reuses a small effect
+   rig; --weapon-hue gives every piece its own light. */
+.astra-bot__weapon {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  --weapon-light: hsl(var(--weapon-hue, 190) 95% 72%);
+  --weapon-aim: 205deg;
+}
+
+.astra-bot__weapon > span {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.astra-bot__weapon--beam .astra-bot__weapon-beam {
+  left: 50%;
+  top: 43%;
+  width: 176px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 99px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, #fff 0 8%, var(--weapon-light) 14% 30%, color-mix(in srgb, var(--weapon-light) 55%, transparent) 48%, transparent);
+  filter: drop-shadow(0 0 4px var(--weapon-light)) drop-shadow(0 0 12px var(--weapon-light));
+  animation: astra-bot-weapon-beam 0.66s ease-out both;
+}
+
+.astra-bot__weapon--beam .astra-bot__weapon-core {
+  left: 50%;
+  top: 43%;
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0 -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 15%, var(--weapon-light) 30%, transparent 68%);
+  filter: drop-shadow(0 0 8px var(--weapon-light));
+  animation: astra-bot-weapon-muzzle 0.45s ease-out both;
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-missiles {
+  left: 50%;
+  top: 43%;
+  width: 0;
+  height: 0;
+  opacity: 1;
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  display: block;
+  width: 18px;
+  height: 3px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #fff, var(--weapon-light));
+  box-shadow: 0 0 6px var(--weapon-light);
+  transform-origin: 0 50%;
+  animation: astra-bot-weapon-missile 0.8s ease-out var(--missile-delay, 0ms) both;
+}
+
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(1) { --missile-angle: 196deg; --missile-delay: 0ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(2) { --missile-angle: 214deg; --missile-delay: 70ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(3) { --missile-angle: 183deg; --missile-delay: 140ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(4) { --missile-angle: 228deg; --missile-delay: 40ms; }
+.astra-bot__weapon--missile .astra-bot__weapon-missiles i:nth-child(5) { --missile-angle: 170deg; --missile-delay: 120ms; }
+
+.astra-bot__weapon--burst .astra-bot__weapon-core {
+  left: 50%;
+  top: 43%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 12%, var(--weapon-light) 22% 36%, transparent 60%);
+  box-shadow: 0 0 30px var(--weapon-light);
+  animation: astra-bot-weapon-burst 0.85s ease-out both;
+}
+
+.astra-bot__weapon--burst .astra-bot__weapon-ring {
+  left: 50%;
+  top: 43%;
+  width: 90px;
+  height: 90px;
+  margin: -45px 0 0 -45px;
+  border: 1px solid var(--weapon-light);
+  border-radius: 50%;
+  box-shadow: 0 0 18px var(--weapon-light);
+  animation: astra-bot-weapon-burst-ring 0.85s ease-out both;
+}
+
+.astra-bot__weapon--ring .astra-bot__weapon-ring {
+  left: 50%;
+  top: 43%;
+  width: 96px;
+  height: 96px;
+  margin: -48px 0 0 -48px;
+  border: 2px solid var(--weapon-light);
+  border-radius: 50%;
+  box-shadow: 0 0 20px var(--weapon-light), inset 0 0 18px color-mix(in srgb, var(--weapon-light) 34%, transparent);
+  animation: astra-bot-weapon-ring 1s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+
+.astra-bot__weapon--void .astra-bot__weapon-orb {
+  left: 50%;
+  top: 43%;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #000 0 28%, color-mix(in srgb, var(--weapon-light) 70%, #000) 34%, var(--weapon-light) 39%, transparent 57%);
+  box-shadow: 0 0 24px var(--weapon-light);
+  animation: astra-bot-weapon-void 1.05s cubic-bezier(0.3, 0.2, 0.3, 1) both;
+}
+
+.astra-bot__weapon--ward .astra-bot__weapon-ward {
+  left: 50%;
+  top: 44%;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border: 1px solid var(--weapon-light);
+  border-radius: 50%;
+  background: radial-gradient(circle, transparent 44%, color-mix(in srgb, var(--weapon-light) 22%, transparent) 53%, transparent 66%);
+  box-shadow: 0 0 20px var(--weapon-light), inset 0 0 20px color-mix(in srgb, var(--weapon-light) 35%, transparent);
+  animation: astra-bot-weapon-ward 1.05s ease-out both;
+}
+
+.astra-bot__weapon--ghost .astra-bot__weapon-ring {
+  left: 50%;
+  top: 43%;
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border: 1px dashed var(--weapon-light);
+  border-radius: 50%;
+  box-shadow: 0 0 20px var(--weapon-light);
+  animation: astra-bot-weapon-ghost 1.05s steps(2, end) both;
+}
+
+.astra-bot[data-weapon-kind='ghost'] .astra-bot__holo {
+  animation: astra-bot-holo-lines 1.05s steps(1, end) both;
+}
+
+.astra-bot__weapon--drone .astra-bot__weapon-missiles {
+  left: 50%;
+  top: 43%;
+  width: 0;
+  height: 0;
+  opacity: 1;
+}
+
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--weapon-light);
+  box-shadow: 0 0 8px var(--weapon-light);
+  animation: astra-bot-weapon-drone 1.05s ease-out both;
+}
+
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(1) { --dx: 44px; --dy: -30px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(2) { --dx: 56px; --dy: -6px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(3) { --dx: 50px; --dy: 20px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(4) { --dx: 20px; --dy: 38px; }
+.astra-bot__weapon--drone .astra-bot__weapon-missiles i:nth-child(5) { --dx: -10px; --dy: 36px; }
 
 .astra-bot__bubble {
   position: absolute;
@@ -2820,6 +3227,126 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   100% { opacity: 0; }
 }
 
+@keyframes astra-bot-wormhole {
+  0% { opacity: 0; transform: scale(0.25) rotate(0deg); }
+  14% { opacity: 1; transform: scale(0.95) rotate(60deg); }
+  38% { opacity: 1; transform: scale(1.06) rotate(260deg); }
+  58% { opacity: 0.9; transform: scale(0.88) rotate(440deg); }
+  82% { opacity: 0.6; transform: scale(1.06) rotate(590deg); }
+  100% { opacity: 0; transform: scale(0.3) rotate(660deg); }
+}
+
+@keyframes astra-bot-wormhole-dive {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  18% { transform: scale(0.9) rotate(12deg); opacity: 1; }
+  42% { transform: scale(0.14) rotate(120deg); opacity: 0.55; }
+  56% { transform: scale(0.06) rotate(190deg); opacity: 0.22; }
+  78% { transform: scale(0.92) rotate(-12deg); opacity: 0.85; }
+  88% { transform: scale(1.06) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes astra-bot-ship {
+  0% { opacity: 0; transform: translateY(14px) scale(0.55) rotate(-7deg); }
+  12% { opacity: 1; transform: translateY(0) scale(1.05) rotate(-4deg); }
+  28% { transform: translateY(0) scale(1) rotate(-7deg); }
+  45% { transform: translateY(-2px) scale(1) rotate(4deg); }
+  70% { transform: translateY(0) scale(1) rotate(-3deg); }
+  86% { opacity: 1; transform: translateY(0) scale(1.02) rotate(0deg); }
+  100% { opacity: 0; transform: translateY(14px) scale(0.5) rotate(5deg); }
+}
+
+@keyframes astra-bot-ship-ride {
+  0% { transform: translateY(6px) rotate(-5deg); }
+  20% { transform: translateY(1px) rotate(3deg); }
+  45% { transform: translateY(-2px) rotate(-4deg); }
+  70% { transform: translateY(0) rotate(2deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes astra-bot-blink-appear {
+  0% { opacity: 0; transform: scale(1.22); filter: brightness(2.4); }
+  35% { opacity: 1; transform: scale(1); filter: brightness(1.2); }
+  100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+
+@keyframes astra-bot-blink-ring {
+  0% { opacity: 0.95; transform: scale(0.25); }
+  100% { opacity: 0; transform: scale(2); }
+}
+
+@keyframes astra-bot-weapon-beam {
+  0% { opacity: 0; transform: rotate(var(--weapon-aim, 205deg)) scaleX(0.05); }
+  10% { opacity: 1; transform: rotate(var(--weapon-aim, 205deg)) scaleX(1.05); }
+  42% { opacity: 0.9; transform: rotate(var(--weapon-aim, 205deg)) scaleX(1); }
+  100% { opacity: 0; transform: rotate(var(--weapon-aim, 205deg)) scaleX(0.7); }
+}
+
+@keyframes astra-bot-weapon-muzzle {
+  0% { opacity: 0; transform: scale(0.3); }
+  18% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+
+@keyframes astra-bot-weapon-missile {
+  0% { opacity: 0; transform: rotate(var(--missile-angle, 205deg)) translateX(0) scaleX(0.3); }
+  15% { opacity: 1; }
+  65% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--missile-angle, 205deg)) translateX(152px) scaleX(1); }
+}
+
+@keyframes astra-bot-weapon-burst {
+  0% { opacity: 0; transform: scale(0.15); }
+  15% { opacity: 1; transform: scale(1); }
+  45% { opacity: 0.85; transform: scale(1.35); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+@keyframes astra-bot-weapon-burst-ring {
+  0% { opacity: 0; transform: scale(0.25); }
+  20% { opacity: 0.9; transform: scale(0.65); }
+  100% { opacity: 0; transform: scale(1.55); }
+}
+
+@keyframes astra-bot-weapon-ring {
+  0% { opacity: 0; transform: scale(0.22); }
+  20% { opacity: 1; transform: scale(0.55); }
+  66% { opacity: 0.65; transform: scale(1.5); }
+  100% { opacity: 0; transform: scale(2.2); }
+}
+
+@keyframes astra-bot-weapon-void {
+  0% { opacity: 0; transform: scale(0.1) rotate(0deg); }
+  16% { opacity: 1; transform: scale(0.7) rotate(120deg); }
+  42% { opacity: 1; transform: scale(1.05) rotate(260deg); }
+  70% { opacity: 1; transform: scale(1.15) rotate(360deg); }
+  100% { opacity: 0; transform: scale(0.05) rotate(520deg); }
+}
+
+@keyframes astra-bot-weapon-ward {
+  0% { opacity: 0; transform: scale(0.5) rotate(-8deg); }
+  18% { opacity: 1; transform: scale(1) rotate(0deg); }
+  55% { opacity: 0.8; transform: scale(1.05) rotate(4deg); }
+  100% { opacity: 0; transform: scale(1.12) rotate(0deg); }
+}
+
+@keyframes astra-bot-weapon-ghost {
+  0% { opacity: 0; transform: scale(0.7); }
+  15% { opacity: 0.9; transform: scale(1.03); }
+  35% { opacity: 0.2; }
+  50% { opacity: 0.8; transform: scale(0.98); }
+  70% { opacity: 0.15; }
+  85% { opacity: 0.65; }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+
+@keyframes astra-bot-weapon-drone {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4); }
+  15% { opacity: 1; }
+  60% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--dx, 40px), var(--dy, -20px)) scale(1); }
+}
+
 @keyframes astra-bot-glitch {
   0%, 100% { transform: translate(0, 0) skewX(0deg); clip-path: inset(0 0 0 0); filter: drop-shadow(0 7px 15px rgba(0, 11, 22, 0.32)) drop-shadow(0 0 13px var(--astra-glow-a)); }
   4% { transform: translate(-4px, 1px) skewX(-7deg); clip-path: inset(0 0 0 0); filter: drop-shadow(4px 0 0 rgba(255, 180, 84, 0.85)) drop-shadow(-4px 0 0 rgba(82, 217, 255, 0.85)); }
@@ -3380,7 +3907,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const [typing, setTyping] = React.useState(false)
       const [boredom, setBoredom] = React.useState(null)
       const [boredSpot, setBoredSpot] = React.useState(null)
-      const [burn, setBurn] = React.useState(null)
+      const [travel, setTravel] = React.useState(null)
+      const [weapon, setWeapon] = React.useState(null)
       const [burst, setBurst] = React.useState(null)
       const [emote, setEmote] = React.useState(null)
       const [waking, setWaking] = React.useState(false)
@@ -3391,7 +3919,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const emoteTimer = React.useRef(0)
       const wakeTimer = React.useRef(0)
       const typingTimer = React.useRef(0)
-      const burnTimer = React.useRef(0)
+      const travelTimer = React.useRef(0)
+      const weaponTimer = React.useRef(0)
       const lastSpotRef = React.useRef(null)
       const wakeRef = React.useRef(null)
       const fallback = {
@@ -3420,7 +3949,8 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         if (emoteTimer.current !== 0) clearTimeout(emoteTimer.current)
         if (wakeTimer.current !== 0) clearTimeout(wakeTimer.current)
         if (typingTimer.current !== 0) clearTimeout(typingTimer.current)
-        if (burnTimer.current !== 0) clearTimeout(burnTimer.current)
+        if (travelTimer.current !== 0) clearTimeout(travelTimer.current)
+        if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
       }, [])
 
       const previousState = React.useRef(state)
@@ -3500,6 +4030,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
             state === 'waiting' || state === 'done' || open || hovered) {
           setBoredom(null)
           setBoredSpot(null)
+          setWeapon(null)
           return undefined
         }
         let cancelled = false
@@ -3534,23 +4065,50 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           }
           step()
         }
+        const playWeapons = done => {
+          const pool = BOT_ARSENAL.slice().sort(() => Math.random() - 0.5).slice(0, 5)
+          let index = 0
+          const step = () => {
+            if (cancelled) return
+            if (index >= pool.length) {
+              setWeapon(null)
+              done()
+              return
+            }
+            const spec = pool[index]
+            index += 1
+            setWeapon(spec)
+            if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
+            weaponTimer.current = setTimeout(() => {
+              weaponTimer.current = 0
+              if (!cancelled) setWeapon(null)
+            }, spec.ms)
+            if (state !== 'working') astraSound.play(BOT_WEAPON_CUES[spec.kind] || 'weaponBurst', 0.62)
+            wait(spec.ms + 160, step)
+          }
+          step()
+        }
+        const finishScene = () => {
+          setBoredom(null)
+          setBoredSpot(null)
+          sceneIndex = (sceneIndex + 1) % BOT_BORED_SCENES.length
+          wait(BOT_BORED_SCENES[sceneIndex].pause, () => enterScene(BOT_BORED_SCENES[sceneIndex]))
+        }
         const enterScene = scene => {
           setBoredom(scene.id)
           if (scene.id === 'escape') setBoredSpot({ right: -24, bottom: 72 })
-          play(scene.steps, () => {
-            setBoredom(null)
-            setBoredSpot(null)
-            sceneIndex = (sceneIndex + 1) % BOT_BORED_SCENES.length
-            wait(BOT_BORED_SCENES[sceneIndex].pause, () => enterScene(BOT_BORED_SCENES[sceneIndex]))
-          })
+          if (scene.id === 'weapons') playWeapons(finishScene)
+          else play(scene.steps, finishScene)
         }
         wait(BOT_BORED_SCENES[0].pause, () => enterScene(BOT_BORED_SCENES[0]))
         return () => {
           cancelled = true
           clearTimeout(timer)
           clearTimeout(settle)
+          if (weaponTimer.current !== 0) clearTimeout(weaponTimer.current)
           setBoredom(null)
           setBoredSpot(null)
+          setWeapon(null)
           setAction('none')
         }
       }, [calm, reducedMotion, showcase, typing, launching, hopping, state, open, hovered])
@@ -3899,13 +4457,15 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         const from = previous == null ? { right: 10, bottom: 10 } : previous
         const distance = Math.hypot(spot.right - from.right, spot.bottom - from.bottom)
         if (distance < 110) return undefined
-        if (burnTimer.current !== 0) clearTimeout(burnTimer.current)
-        const lowFuel = Math.random() < 0.22
-        setBurn(lowFuel ? 'sputter' : 'jet')
-        burnTimer.current = setTimeout(() => {
-          burnTimer.current = 0
-          setBurn(null)
-        }, lowFuel ? 980 : 1300)
+        if (travelTimer.current !== 0) clearTimeout(travelTimer.current)
+        const style = BOT_TRAVELS[Math.floor(Math.random() * BOT_TRAVELS.length)]
+        setTravel(style)
+        const cue = BOT_TRAVEL_CUES[style]
+        if (cue !== undefined) astraSound.play(cue, 0.62)
+        travelTimer.current = setTimeout(() => {
+          travelTimer.current = 0
+          setTravel(null)
+        }, BOT_TRAVEL_TIMES[style] || 1300)
         return undefined
       }, [botSpot, reducedMotion])
 
@@ -3924,7 +4484,9 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           'data-wake': waking ? 'true' : 'false',
           'data-typing': typing ? 'true' : 'false',
           'data-bored': boredom === null ? 'false' : boredom,
-          'data-thrust': burn === null ? 'false' : burn,
+          'data-travel': travel === null ? 'false' : travel,
+          'data-weapon': weapon === null ? 'false' : weapon.id,
+          'data-weapon-kind': weapon === null ? 'false' : weapon.kind,
           'data-action': action
         },
         h('span', {
@@ -3941,6 +4503,30 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         ),
         h('span', { className: 'astra-bot__holo', 'aria-hidden': 'true' }),
         h('span', { className: 'astra-bot__barrier', 'aria-hidden': 'true' }),
+        h('span', { className: 'astra-bot__wormhole', 'aria-hidden': 'true' }),
+        h('span', { className: 'astra-bot__ship', 'aria-hidden': 'true' }),
+        weapon === null ? null : h(
+          'span',
+          {
+            key: 'weapon-' + weapon.id,
+            className: 'astra-bot__weapon astra-bot__weapon--' + weapon.kind,
+            style: {
+              '--weapon-hue': String(weapon.hue),
+              '--weapon-aim': (weapon.aim || 205) + 'deg'
+            },
+            'aria-hidden': 'true'
+          },
+          h('span', { className: 'astra-bot__weapon-beam' }),
+          h('span', { className: 'astra-bot__weapon-core' }),
+          h('span', { className: 'astra-bot__weapon-ring' }),
+          h('span', { className: 'astra-bot__weapon-orb' }),
+          h('span', { className: 'astra-bot__weapon-ward' }),
+          h(
+            'span',
+            { className: 'astra-bot__weapon-missiles' },
+            h('i'), h('i'), h('i'), h('i'), h('i')
+          )
+        ),
         burst === null ? null : h(
           'span',
           { className: 'astra-bot__burst', key: 'burst-' + burst.id, 'aria-hidden': 'true' },

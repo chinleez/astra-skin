@@ -24,6 +24,9 @@ const cueKeys = new Set([...block.slice(cuesStart).matchAll(/^ {8}(?:'action:(\w
 const systemCues = ['open', 'close', 'mute', 'unmute', 'showcaseStart', 'showcaseStop', 'warp', 'waiting', 'wake', 'done']
 for (const name of actionNames) assert.ok(cueKeys.has('action:' + name), `cue for action ${name}`)
 for (const name of systemCues) assert.ok(cueKeys.has(name), `cue for ${name}`)
+for (const name of ['travelJet', 'travelSputter', 'travelWormhole', 'travelShip', 'travelBlink']) {
+  assert.ok(cueKeys.has(name), `cue for travel ${name}`)
+}
 const totalCues = [...cueKeys]
 const unusedActions = actionNames.filter(n => !cueKeys.has('action:' + n))
 assert.deepEqual(unusedActions, [], 'no action is missing a cue')
