@@ -215,7 +215,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Stop combo show',
         botSound: 'Sound effects',
         botMute: 'Mute sound',
-        botUnmute: 'Enable sound'
+        botUnmute: 'Enable sound',
+        comboExplore: 'Curious exploration',
+        comboLove: 'Heart-flutter party',
+        comboStroll: 'Stargazing stroll',
+        comboDream: 'Starlight slumber',
+        comboFlight: 'Takeoff tour',
+        comboGreet: 'Interstellar greeting',
+        comboDiagnose: 'Holo diagnostic',
+        comboDance: 'Space dance',
+        comboWarp: 'Warp launch',
+        comboPeek: 'Peek-a-boo goodnight',
+        comboWarmup: 'Ripple warm-up',
+        comboCheer: 'Cheerful wave'
       },
       zh: {
         badge: '星穹终端',
@@ -230,7 +242,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: '停止连招秀',
         botSound: '音效',
         botMute: '关闭音效',
-        botUnmute: '开启音效'
+        botUnmute: '开启音效',
+        comboExplore: '好奇探索',
+        comboLove: '心动派对',
+        comboStroll: '漫步观星',
+        comboDream: '观星入梦',
+        comboFlight: '起飞巡游',
+        comboGreet: '星际问候',
+        comboDiagnose: '全息自检',
+        comboDance: '太空舞步',
+        comboWarp: '跃迁启航',
+        comboPeek: '探头晚安',
+        comboWarmup: '涟漪热身',
+        comboCheer: '招手欢呼'
       },
       ja: {
         badge: 'アストラ・スキン',
@@ -245,7 +269,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'コンボ演出を停止',
         botSound: 'サウンド効果',
         botMute: '音を消す',
-        botUnmute: '音をオン'
+        botUnmute: '音をオン',
+        comboExplore: 'わくわく探検',
+        comboLove: 'ときめきパーティー',
+        comboStroll: 'よちよち星空散歩',
+        comboDream: '星空のおやすみ',
+        comboFlight: '離陸クルーズ',
+        comboGreet: '星間のあいさつ',
+        comboDiagnose: 'ホログラム点検',
+        comboDance: '宇宙ダンス',
+        comboWarp: 'ワープ発進',
+        comboPeek: 'のぞいておやすみ',
+        comboWarmup: 'さざなみウォームアップ',
+        comboCheer: '手を振って応援'
       },
       es: {
         badge: 'TEMA ASTRA',
@@ -260,7 +296,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Detener show de combos',
         botSound: 'Efectos de sonido',
         botMute: 'Silenciar sonido',
-        botUnmute: 'Activar sonido'
+        botUnmute: 'Activar sonido',
+        comboExplore: 'Exploración curiosa',
+        comboLove: 'Fiesta de ilusión',
+        comboStroll: 'Paseo estelar',
+        comboDream: 'Sueño bajo las estrellas',
+        comboFlight: 'Gira de despegue',
+        comboGreet: 'Saludo interestelar',
+        comboDiagnose: 'Diagnóstico holográfico',
+        comboDance: 'Baile espacial',
+        comboWarp: 'Despegue warp',
+        comboPeek: 'Buenas noches asomándose',
+        comboWarmup: 'Calentamiento de ondas',
+        comboCheer: 'Saludo y ovación'
       },
       fr: {
         badge: 'THÈME ASTRA',
@@ -275,7 +323,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Arrêter le show de combos',
         botSound: 'Effets sonores',
         botMute: 'Couper le son',
-        botUnmute: 'Activer le son'
+        botUnmute: 'Activer le son',
+        comboExplore: 'Exploration curieuse',
+        comboLove: 'Fête du cœur qui bat',
+        comboStroll: 'Promenade sous les étoiles',
+        comboDream: 'Sommeil étoilé',
+        comboFlight: 'Tournée de décollage',
+        comboGreet: 'Salut interstellaire',
+        comboDiagnose: 'Diagnostic holographique',
+        comboDance: 'Danse spatiale',
+        comboWarp: 'Décollage warp',
+        comboPeek: 'Bonne nuit en se penchant',
+        comboWarmup: 'Échauffement ondulatoire',
+        comboCheer: 'Salut et ovation'
       },
       de: {
         badge: 'ASTRA-DESIGN',
@@ -290,7 +350,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Komboshow stoppen',
         botSound: 'Soundeffekte',
         botMute: 'Ton aus',
-        botUnmute: 'Ton an'
+        botUnmute: 'Ton an',
+        comboExplore: 'Neugierige Erkundung',
+        comboLove: 'Herzklopfen-Party',
+        comboStroll: 'Sternen-Spaziergang',
+        comboDream: 'Sternen-Träumerei',
+        comboFlight: 'Abflug-Rundflug',
+        comboGreet: 'Sternengruß',
+        comboDiagnose: 'Holo-Diagnose',
+        comboDance: 'Weltraumtanz',
+        comboWarp: 'Warp-Start',
+        comboPeek: 'Gute-Nacht-Lug',
+        comboWarmup: 'Wellen-Aufwärmen',
+        comboCheer: 'Winken und Jubel'
       },
       ru: {
         badge: 'ТЕМА ASTRA',
@@ -305,7 +377,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Остановить шоу комбо',
         botSound: 'Звуковые эффекты',
         botMute: 'Выключить звук',
-        botUnmute: 'Включить звук'
+        botUnmute: 'Включить звук',
+        comboExplore: 'Любопытное исследование',
+        comboLove: 'Вечеринка влюблённых',
+        comboStroll: 'Прогулка под звёздами',
+        comboDream: 'Звёздный сон',
+        comboFlight: 'Тур перед взлётом',
+        comboGreet: 'Звёздный привет',
+        comboDiagnose: 'Голодиагностика',
+        comboDance: 'Космический танец',
+        comboWarp: 'Варп-старт',
+        comboPeek: 'Спокойной ночи, выглядываю',
+        comboWarmup: 'Разминка с рябью',
+        comboCheer: 'Привет и овации'
       },
       pt: {
         badge: 'TEMA ASTRA',
@@ -320,7 +404,19 @@ window.__ModuleLoader__.load({
         botStopShowcase: 'Parar show de combos',
         botSound: 'Efeitos sonoros',
         botMute: 'Silenciar som',
-        botUnmute: 'Ativar som'
+        botUnmute: 'Ativar som',
+        comboExplore: 'Exploração curiosa',
+        comboLove: 'Festa do coração',
+        comboStroll: 'Passeio estelar',
+        comboDream: 'Sono sob as estrelas',
+        comboFlight: 'Passeio de decolagem',
+        comboGreet: 'Saudação interestelar',
+        comboDiagnose: 'Diagnóstico holográfico',
+        comboDance: 'Dança espacial',
+        comboWarp: 'Decolagem warp',
+        comboPeek: 'Boa noite, espiando',
+        comboWarmup: 'Aquecimento de ondas',
+        comboCheer: 'Saudação e aplausos'
       }
     }
 
@@ -359,19 +455,22 @@ window.__ModuleLoader__.load({
     ]
 
     const BOT_ACTION_TIMES = Object.fromEntries(BOT_ACTIONS)
+    /* 联合动作: named routines that chain several actions into one short scene.
+       Keep every action represented here, and keep the first two routines in
+       this order: the showcase starts from index 0 and walks the list. */
     const BOT_COMBOS = [
-      ['curious', 'telescope', 'glance', 'giggle'],
-      ['love', 'giggle', 'bounce', 'cheer'],
-      ['waddle', 'curious', 'telescope', 'stargaze'],
-      ['stargaze', 'glance', 'wink', 'love', 'sleepy'],
-      ['stretch', 'fly', 'ripple', 'spin', 'orbit'],
-      ['wave', 'wink', 'cheer', 'bounce'],
-      ['scan', 'holo', 'glitch', 'glance', 'peek', 'power'],
-      ['dance', 'flip', 'spin', 'bounce'],
-      ['power', 'warp', 'holo', 'glitch', 'fly', 'orbit'],
-      ['glance', 'peek', 'wink', 'cheer', 'sleepy'],
-      ['stretch', 'ripple', 'bounce', 'flip', 'dance'],
-      ['wave', 'glance', 'wink', 'bounce', 'cheer']
+      { label: 'comboExplore', steps: ['curious', 'telescope', 'glance', 'giggle'] },
+      { label: 'comboLove', steps: ['love', 'giggle', 'bounce', 'cheer'] },
+      { label: 'comboStroll', steps: ['waddle', 'curious', 'telescope', 'stargaze'] },
+      { label: 'comboDream', steps: ['stargaze', 'glance', 'wink', 'love', 'sleepy'] },
+      { label: 'comboFlight', steps: ['stretch', 'fly', 'ripple', 'spin', 'orbit'] },
+      { label: 'comboGreet', steps: ['wave', 'wink', 'cheer', 'bounce'] },
+      { label: 'comboDiagnose', steps: ['scan', 'holo', 'glitch', 'glance', 'peek', 'power'] },
+      { label: 'comboDance', steps: ['dance', 'flip', 'spin', 'bounce'] },
+      { label: 'comboWarp', steps: ['power', 'warp', 'holo', 'glitch', 'fly', 'orbit'] },
+      { label: 'comboPeek', steps: ['glance', 'peek', 'wink', 'cheer', 'sleepy'] },
+      { label: 'comboWarmup', steps: ['stretch', 'ripple', 'bounce', 'flip', 'dance'] },
+      { label: 'comboCheer', steps: ['wave', 'glance', 'wink', 'bounce', 'cheer'] }
     ]
 
     /* ------------------------------------------------------------------
@@ -921,6 +1020,14 @@ window.__ModuleLoader__.load({
     const astraSound = createAstraSound()
 
     const CSS = `
+/* The light that laps the composer rim is a registered angle so the gradient
+   can interpolate smoothly; without @property it simply stays still. */
+@property --astra-composer-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 /* Astra Terminal. Everything is scoped to the marker we own on <body>. */
 body[data-dsh-astra-skin] {
   --astra-accent: #007b98;
@@ -1068,34 +1175,63 @@ body[data-dsh-astra-skin] .kiGsTW_header {
 }
 
 /* The composer becomes the brightest instrument on the deck: a crisp cyan
-   outline, a soft local halo, and two HUD corner marks painted by one pseudo
-   element (so the shell's own dashed no-workspace state stays intact). */
+   outline with a slow comet of light lapping the rim and a soft local halo.
+   Two HUD brackets hug the rounded corners instead of stopping short of the
+   arc; ::after is skipped in the no-workspace state where the shell paints
+   its own dashed outline through that pseudo element. */
 body[data-dsh-astra-skin] .JZLxKW_card {
-  border: 1px solid var(--astra-line-strong);
-  background-image: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--dsw-specific-input-major) 92%, white 8%),
-    var(--dsw-specific-input-major)
-  );
+  --astra-composer-angle: 0deg;
+  border: 1px solid transparent;
+  background-image:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--dsw-specific-input-major) 92%, white 8%),
+      var(--dsw-specific-input-major)
+    ),
+    conic-gradient(
+      from var(--astra-composer-angle),
+      var(--astra-line-strong) 0deg 46deg,
+      color-mix(in srgb, var(--astra-accent-bright) 28%, transparent) 62deg,
+      var(--astra-accent-bright) 76deg,
+      color-mix(in srgb, var(--astra-accent-bright) 28%, transparent) 90deg,
+      var(--astra-line-strong) 106deg 360deg
+    );
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
   box-shadow:
     inset 0 1px 0 var(--astra-highlight),
     0 18px 55px -26px var(--astra-shadow),
     0 0 32px -16px var(--astra-accent);
+  animation: astra-composer-flow 7.2s linear infinite;
+}
+
+body[data-dsh-astra-skin] .JZLxKW_card::before,
+body[data-dsh-astra-skin] .JZLxKW_card:not(.JZLxKW_cardWorkspaceTrigger)::after {
+  content: '';
+  position: absolute;
+  width: 42px;
+  height: 42px;
+  z-index: 2;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 0 solid var(--astra-accent-bright);
+  opacity: 0.72;
 }
 
 body[data-dsh-astra-skin] .JZLxKW_card::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  border-radius: inherit;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, var(--astra-accent-bright), transparent) 14px 0 / 28px 2px no-repeat,
-    linear-gradient(180deg, var(--astra-accent-bright), transparent) 0 14px / 2px 28px no-repeat,
-    linear-gradient(270deg, var(--astra-accent-bright), transparent) calc(100% - 14px) 100% / 28px 2px no-repeat,
-    linear-gradient(0deg, var(--astra-accent-bright), transparent) 100% calc(100% - 14px) / 2px 28px no-repeat;
-  opacity: 0.72;
+  top: -1px;
+  left: -1px;
+  border-top-width: 1.5px;
+  border-left-width: 1.5px;
+  border-top-left-radius: inherit;
+}
+
+body[data-dsh-astra-skin] .JZLxKW_card:not(.JZLxKW_cardWorkspaceTrigger)::after {
+  right: -1px;
+  bottom: -1px;
+  border-right-width: 1.5px;
+  border-bottom-width: 1.5px;
+  border-bottom-right-radius: inherit;
 }
 
 body[data-dsh-astra-skin] .JZLxKW_primary {
@@ -2133,6 +2269,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
   to { transform: rotate(360deg); }
 }
 
+@keyframes astra-composer-flow {
+  to { --astra-composer-angle: 360deg; }
+}
+
 @keyframes astra-bot-float {
   0%, 100% { transform: translate(0, 0) rotate(-1deg); }
   20% { transform: translate(-2px, -5px) rotate(0.8deg); }
@@ -2617,6 +2757,10 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
     animation: none;
   }
 
+  body[data-dsh-astra-skin] .JZLxKW_card {
+    animation: none !important;
+  }
+
   .astra-bot {
     transition: none !important;
   }
@@ -2998,6 +3142,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
       const [hopping, setHopping] = React.useState(false)
       const [launching, setLaunching] = React.useState(false)
       const [action, setAction] = React.useState('none')
+      const [comboLabel, setComboLabel] = React.useState(null)
       const [showcase, setShowcase] = React.useState(false)
       const [hovered, setHovered] = React.useState(false)
       const [roam, setRoam] = React.useState(null)
@@ -3158,11 +3303,11 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           const combo = BOT_COMBOS[Math.floor(Math.random() * BOT_COMBOS.length)]
           let index = 0
           const step = () => {
-            if (index >= combo.length) {
+            if (index >= combo.steps.length) {
               timer = setTimeout(play, 1600 + Math.random() * 1800)
               return
             }
-            const name = combo[index]
+            const name = combo.steps[index]
             index += 1
             const duration = BOT_ACTION_TIMES[name] || 1200
             setAction(name)
@@ -3188,14 +3333,15 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
         let settle
         const next = () => {
           const combo = BOT_COMBOS[comboIndex % BOT_COMBOS.length]
+          setComboLabel(combo.label)
           let index = 0
           const step = () => {
-            if (index >= combo.length) {
+            if (index >= combo.steps.length) {
               comboIndex += 1
               timer = setTimeout(next, 650)
               return
             }
-            const name = combo[index]
+            const name = combo.steps[index]
             index += 1
             const duration = BOT_ACTION_TIMES[name] || 1200
             setAction(name)
@@ -3308,7 +3454,7 @@ body[data-dsh-astra-skin] .kiGsTW_root[data-phase='hero']::after {
           : showcase
             ? 'botShowcase'
             : 'bot' + state[0].toUpperCase() + state.slice(1)
-      )
+      ) + (showcase && comboLabel !== null ? ' · ' + translate(comboLabel) : '')
       const name = translate('botName')
       const label = name + ' · ' + stateLabel
       const toggleSound = event => {

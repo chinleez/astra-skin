@@ -2,7 +2,7 @@
 
 一个为 DeepSeek Harness 打造的科技科幻风格皮肤插件。启用后，整个界面会切换为深空指挥舱的视觉语言：午夜青蓝、青色信号光、蓝图网格、星轨徽记、轨道光环、输入框下方的静态「星穹终端」徽标，以及右下角会动的「星穹领航员」ASTRA-7。
 
-> **English** — Astra Terminal is a sci-fi skin plugin for DeepSeek Harness: a deep-space command-deck palette, orbital emblems, a lively holographic corner navigator with 25 actions and 12 combo routines, synthesized Web Audio sound effects, glitch / ripple / spark effects, and an idle-calm mode that pauses ambient animation when you are away.
+> **English** — Astra Terminal is a sci-fi skin plugin for DeepSeek Harness: a deep-space command-deck palette, orbital emblems, a lively holographic corner navigator with 25 actions and 12 named combo routines, synthesized Web Audio sound effects, glitch / ripple / spark effects, and an idle-calm mode that pauses ambient animation when you are away.
 >
 > Repo: <https://github.com/chinleez/astra-skin> · Install from **Plugins → Add plugin** and pick this folder after cloning.
 
@@ -40,16 +40,17 @@
 ## 特性
 
 - 使用 Harness 的 `ctx.theme.overrideTokens` 主题层，支持浅色 / 深色 / 跟随系统，并随主题快照即时重新着色。
+- 输入框外框有一条缓慢绕行的青白流光（约 7.2 秒一圈），`prefers-reduced-motion` 下停住。
 - 新会话首页的星图徽记与轨道光环；带慢速轨道动画，并尊重 `prefers-reduced-motion`。
 - 输入框下方的静态「星穹终端」徽标（只是皮肤装饰，不表示连接状态），文案接入 Harness 语言服务。
 - 右下角的动态「星穹领航员」是个开心的小家伙：会微笑、眨眼、摇摆双臂、悬浮和星轨环绕；鼠标靠近时眼睛会跟随指针。
 - 外观采用黑曜玻璃面罩、冷白金属高光、斜向玻璃反光、眼灯双层渐变和少量香槟金传感器灯，避免纯扁平卡通的廉价感。
-- 25 种动作与表情被编排成 12 套连招：挥手、垂直起飞、探头、转圈、轻跳、眨眼、伸懒腰、摇摆舞、扫描、蓄能、跃迁、星环脉冲、左右张望、翻转、双手欢呼，以及瓦力式的「好奇歪头」「伸长脖子张望」「心动眼」「咯咯笑」「摇摆步」「仰望星空」，再加上「信号故障」「星环涟漪」「打瞌睡（sleepy）」和「全息投影（holo）」。它会随机抽一套连招连续表演，而不是单个动作之间长时间傻站着。
+- 25 种动作与表情被编排成 12 套带名字的联合动作（连招）：好奇探索、心动派对、漫步观星、观星入梦、起飞巡游、星际问候、全息自检、太空舞步、跃迁启航、探头晚安、涟漪热身、招手欢呼。每套都串起 4–6 个动作，它会随机抽一套连续表演，而不是单个动作之间长时间傻站着。
 - 三种新增动作特效：**信号故障**（SVG 切片 + 青 / 琥珀色散 + 抖动）、**星环涟漪**（三圈错峰扩散的轨道环）、**点击星尘**（每次单击机器人在身周炸开 10 颗星形粒子，约 0.9 秒消散）。全部是短时 CSS 动画，不引入新依赖，并沿用 `prefers-reduced-motion` 与闲置歇息规则。
 - 又追加了几种轻量互动特效：**唤醒 CRT 抖闪**（从闲置歇息中被唤醒时，约 0.5 秒的亮度闪烁 + 上扫荧光带）、**天线信号弧**（`scan` / `telescope` 时从天线用 `stroke-dashoffset` 画出三圈信号弧）、**情绪粒子**（`love` 飘爱心、`cheer` / `stargaze` 飘星星、`giggle` 飘音符，约 1.6 秒消散）。同样只用短时 CSS 动画、不引入依赖。
 - 本轮再添几笔：**打瞌睡（sleepy）**——眼睛慢慢合上、头垂下、飘起一串 z 字；**全息投影（holo）**——`clip-path` 自下而上扫出，叠上横向扫描线与面罩扫描光束；从闲置中被唤醒时还会响起一声轻柔的 **wake 唤醒提示音**，配合已有 CRT 抖闪；**回合完成**时飘起星芒。依旧只用短时 CSS 动画与 Web Audio 合成，不引入新依赖。
 - 它不会死守一个原点：会在右下角安全区域内随机向上、下、左、右游弋，悬停或打开状态气泡时会停下来。
-- 双击机器人，或点击气泡里的「播放连招秀」按钮，可开启或停止无限循环的「连招秀」：它会停在原地，依次循环全部 12 套连招，不会播完一轮就停。
+- 双击机器人，或点击气泡里的「播放连招秀」按钮，可开启或停止无限循环的「连招秀」：它会停在原地，依次循环全部 12 套联合动作，气泡状态行会显示当前那套的名字，不会播完一轮就停。
 - 垂直起飞时，底部喷口会点亮蓝白等离子火焰，星环加速；机器人周围会出现一枚通透的椭圆引力透镜：细弧高光、琥珀色色散和局部背景折射取代了廉价的霓虹放射光圈。
 - 领航员会读取当前会话状态：`随时待命！` / `开心运行中！` / `等你发号施令～` / `搞定啦！`，并在等待时亮起琥珀色提示、完成后短暂显示对勾。
 - 在输入框按 `Enter` 提交消息时，它会下蹲再垂直起飞，拖出蓝白等离子火焰、点亮椭圆引力透镜并自动弹出「跃迁启动！」气泡。

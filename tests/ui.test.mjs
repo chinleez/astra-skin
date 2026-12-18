@@ -245,6 +245,10 @@ await ok('showcase starts with an intro cue and stops with a closing cue', async
   const before = oscCount()
   await act(async () => { action.props.onClick({ stopPropagation() {} }) })
   assert.equal(botEl().props['data-showcase'], 'true')
+  assert.ok(
+    byClass('astra-bot__bubble-status')[0].props.children.includes('Curious exploration'),
+    'showcase shows the current joint-action name'
+  )
   assert.equal(oscCount() - before, 5, 'showcaseStart = four notes + one sparkle')
   // stop through the same button after its label updates
   const stop = byClass('astra-bot__bubble-action')[0]
@@ -324,6 +328,28 @@ await ok('reduced motion leaves auto-combo action cues silent', async () => {
   badgeRenderer && (await act(async () => { badgeRenderer.unmount() }))
   for (const cleanup of cleanups) cleanup()
   void cleanups2
+})
+
+await ok('joint actions are named, complete and use every bot action', async () => {
+  const start = source.indexOf('    const BOT_COMBOS = [')
+  const end = source.indexOf('\n    ]', start)
+  assert.ok(start > 0 && end > start, 'BOT_COMBOS block present')
+  const combos = new Function('return ' + source.slice(start + '    const BOT_COMBOS = '.length, end + '\n    ]'.length))()
+  const actions = [...source.matchAll(/\['(\w+)', \d+\]/g)].map(m => m[1])
+  assert.equal(combos.length, 12, '12 named joint actions')
+  assert.equal(new Set(combos.map(c => c.label)).size, 12, 'joint-action labels unique')
+  for (const combo of combos) {
+    assert.ok(Array.isArray(combo.steps) && combo.steps.length >= 2, `joint action ${combo.label} chains actions`)
+    assert.equal(new Set(combo.steps).size, combo.steps.length, `joint action ${combo.label} has no repeated step`)
+    for (const step of combo.steps) assert.ok(actions.includes(step), `step ${step} is a known action`)
+    assert.ok(LOCALES.en[combo.label], `English name for ${combo.label}`)
+    assert.ok(LOCALES.zh[combo.label], `Chinese name for ${combo.label}`)
+  }
+  assert.deepEqual(
+    [...new Set(combos.flatMap(c => c.steps))].sort(),
+    [...actions].sort(),
+    'all 25 actions appear in at least one joint action'
+  )
 })
 
 console.log(`\n${passed} UI wiring checks passed.`)
